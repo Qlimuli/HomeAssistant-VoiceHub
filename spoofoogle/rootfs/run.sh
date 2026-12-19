@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-echo "[spoofoogle] 0.8.7 starting ($(python3 --version 2>&1))"
+echo "[spoofoogle] 0.8.8 starting ($(python3 --version 2>&1))"
 cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle missing"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
@@ -104,13 +104,82 @@ def panel_access(peer, host, root):
     path.write_text(new_text, encoding="utf-8")
 PY
 
-# Configure in the background. It must not delay the GUI.
+# The Codex CLI is not part of this add-on. Upstream only catches ValueError in
+# /api/codex/models, so the missing CLI (RuntimeError) killed the request thread
+# with a traceback on every poll. Turn it into a regular 400 JSON error instead.
+echo "[spoofoogle] applying Codex model catalog patch"
+.venv/bin/python - <<'PY'
+from pathlib import Path
+path = Path("/opt/spoofoogle/app/codex_model_catalog.py")
+marker = "HA_ADDON_CODEX_PATCH"
+try:
+    text = path.read_text(encoding="utf-8")
+except OSError as error:
+    print("codex patch skipped:", error)
+else:
+    old = "        from codex_backend import executable\n"
+    new = (
+        "        from codex_backend import executable as _codex_executable  # " + marker + "\n"
+        "        def executable():\n"
+        "            try:return _codex_executable()\n"
+        "            except (RuntimeError,OSError):raise ValueError('Codex CLI ist in diesem Add-on nicht installiert.') from None\n"
+    )
+    if marker in text:
+        print("codex patch already present")
+    elif old in text:
+        path.write_text(text.replace(old, new, 1), encoding="utf-8")
+        print("codex patch applied")
+    else:
+        print("codex patch skipped (upstream code changed)")
+PY
+
+# Keep downloaded speech models across restarts and add-on updates.
+mkdir -p /data/spoofoogle/models
+if [[ ! -L /opt/spoofoogle/models ]]; then
+  if [[ -d /opt/spoofoogle/models ]]; then
+    cp -a /opt/spoofoogle/models/. /data/spoofoogle/models/ 2>/dev/null || true
+    rm -rf /opt/spoofoogle/models
+  fi
+  ln -s /data/spoofoogle/models /opt/spoofoogle/models
+fi
+
+# Hugging Face's Xet CDN (cas-server.xethub.hf.co) often fails behind home
+# routers / DNS filters. Fall back to plain HTTPS downloads and use sane timeouts.
+export HF_HUB_DISABLE_XET=1
+export HF_HUB_DOWNLOAD_TIMEOUT=60
+export HF_HUB_ETAG_TIMEOUT=30
+export HF_HUB_DISABLE_PROGRESS_BARS=1
+export HF_HUB_DISABLE_TELEMETRY=1
+
+# Configure, then fetch speech models (with retries) in the background.
+# It must not delay the GUI.
 (
   .venv/bin/python linux/configure_install.py \
     --speech-language "${SPEECH_LANG}" \
     --whisper-model "${WHISPER_MODEL}" \
     --yes || true
-) >/tmp/configure.log 2>&1 &
+
+  PIPER_VOICE=$(.venv/bin/python -I -c "import json;print(json.load(open('/opt/spoofoogle/app/speech_preferences.json')).get('piper_voice',''))" 2>/dev/null || true)
+  for attempt in 1 2 3 4 5 6; do
+    ok=1
+    echo "[models] attempt ${attempt}: whisper '${WHISPER_MODEL}'"
+    .venv/bin/python app/speech_models.py --whisper "${WHISPER_MODEL}" || ok=0
+    if [[ -n "${PIPER_VOICE}" ]]; then
+      echo "[models] attempt ${attempt}: piper voice '${PIPER_VOICE}'"
+      .venv/bin/python app/speech_models.py --piper "${PIPER_VOICE}" || ok=0
+    fi
+    if [[ ${ok} -eq 1 ]]; then
+      echo "[models] speech models ready"
+      break
+    fi
+    if [[ ${attempt} -eq 6 ]]; then
+      echo "[models] download failed; install models later from the dashboard"
+      break
+    fi
+    echo "[models] download failed, retrying in $((attempt * 20))s"
+    sleep $((attempt * 20))
+  done
+) 2>&1 | sed -u 's/^/[setup] /' &
 
 cd /opt/spoofoogle/app
 echo "[spoofoogle] device_manager in background"
