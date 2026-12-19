@@ -1,9 +1,9 @@
-# Spoofoogle 0.8.8
+# Spoofoogle 0.8.9
 
 ## Access the dashboard
 
 Open `http://<Home-Assistant-IP>:8088` from a device on your LAN.
-Password: `spoofoogle-local` unless you changed `panel_password` in the add-on options.
+Password: the `panel_password` option (at least 12 characters). If it is empty, a random password is generated on first start, kept in `/data` and printed in the add-on log.
 
 `homeassistant.local:8088` and other `.local` hostnames on private networks are allowed.
 Access from the public internet is still blocked.
@@ -14,3 +14,4 @@ Access from the public internet is still blocked.
 0.8.6 set `stage: stable` and a valid web UI URL.
 0.8.7 relaxes the upstream LAN-only Host/peer check so the panel is reachable in Home Assistant before network onboarding is complete.
 0.8.8 fixes the `/api/codex/models` crash (missing Codex CLI now returns a normal error instead of a traceback), downloads speech models over plain HTTPS with retries (Hugging Face Xet CDN errors) and keeps them in `/data` across updates.
+0.8.9 removes the well-known default password (a random one is generated when `panel_password` is empty or still the old default) and shows the `device_manager` output in the add-on log.

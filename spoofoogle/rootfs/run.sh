@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-echo "[spoofoogle] 0.8.8 starting ($(python3 --version 2>&1))"
+echo "[spoofoogle] 0.8.9 starting ($(python3 --version 2>&1))"
 cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle missing"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
@@ -10,15 +10,26 @@ export PYTHONDONTWRITEBYTECODE=1
 
 SPEECH_LANG=de
 WHISPER_MODEL=base
-PANEL_PASSWORD="spoofoogle-local"
+PANEL_PASSWORD=""
 if [[ -f /data/options.json ]]; then
   SPEECH_LANG=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('speech_language') or 'de')" 2>/dev/null || echo de)
   WHISPER_MODEL=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('whisper_model') or 'base')" 2>/dev/null || echo base)
-  PANEL_PASSWORD=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('panel_password') or 'spoofoogle-local')" 2>/dev/null || echo spoofoogle-local)
+  PANEL_PASSWORD=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('panel_password') or '')" 2>/dev/null || echo "")
 fi
-if [[ ${#PANEL_PASSWORD} -lt 12 ]]; then
-  echo "[spoofoogle] panel_password too short, using spoofoogle-local"
-  PANEL_PASSWORD="spoofoogle-local"
+
+# No well-known default password: an empty option, a too short one or the old
+# 0.8.x default is replaced by a random password that is generated once and kept
+# in /data (shown in the add-on log).
+PASSWORD_FILE=/data/spoofoogle/panel_password
+PASSWORD_GENERATED=0
+if [[ ${#PANEL_PASSWORD} -lt 12 || "${PANEL_PASSWORD}" == "spoofoogle-local" ]]; then
+  if [[ -s "${PASSWORD_FILE}" ]]; then
+    PANEL_PASSWORD=$(cat "${PASSWORD_FILE}")
+  else
+    PANEL_PASSWORD=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))")
+    ( umask 077; printf '%s' "${PANEL_PASSWORD}" > "${PASSWORD_FILE}" )
+  fi
+  PASSWORD_GENERATED=1
 fi
 export SPOOFOOGLE_PANEL_PASSWORD="${PANEL_PASSWORD}"
 
@@ -183,11 +194,13 @@ export HF_HUB_DISABLE_TELEMETRY=1
 
 cd /opt/spoofoogle/app
 echo "[spoofoogle] device_manager in background"
-../.venv/bin/python -u -B device_manager.py >/tmp/device_manager.log 2>&1 &
+../.venv/bin/python -u -B device_manager.py 2>&1 | sed -u 's/^/[device_manager] /' &
 
 echo "[spoofoogle] panel listening on 0.0.0.0:8088"
 echo "[spoofoogle] browse http://<home-assistant-ip>:8088"
-if [[ "${PANEL_PASSWORD}" == "spoofoogle-local" ]]; then
-  echo "[spoofoogle] password: spoofoogle-local"
+if [[ ${PASSWORD_GENERATED} -eq 1 ]]; then
+  echo "[spoofoogle] dashboard password (generated, set panel_password in the add-on options to change it): ${PANEL_PASSWORD}"
+else
+  echo "[spoofoogle] dashboard password: taken from the panel_password option"
 fi
 exec ../.venv/bin/python -u -B panel_server.py --host 0.0.0.0 --port 8088
