@@ -1,5 +1,5 @@
 name: "Spoofoogle"
-version: "0.8.2"
+version: "0.8.3"
 slug: spoofoogle
 description: >-
   Local voice assistant bridge for Google Home Mini (Gen1) and Nest Mini (Gen2).
@@ -17,7 +17,6 @@ host_network: true
 privileged:
   - NET_ADMIN
   - NET_RAW
-  - SYS_ADMIN
 map:
   - type: share
     read_only: false

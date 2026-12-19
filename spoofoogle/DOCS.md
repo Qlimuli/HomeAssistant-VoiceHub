@@ -1,14 +1,9 @@
-# Spoofoogle Add-on
+# Spoofoogle
 
-Upstream: [bskrobek/spoofoogle](https://github.com/bskrobek/spoofoogle)
+Version **0.8.3** builds from `ghcr.io/home-assistant/base-debian:trixie` (Python 3.13). No Docker Hub pull.
 
-## Version 0.8.2
-
-Fixes the aarch64 build. The previous image fell back to Alpine (`apt-get: not found`). This version builds on Debian Python 3.12 directly.
-
-1. Stop the add-on if it is running.
-2. Settings → Apps → ⋮ → Repositories → reload.
-3. Update or reinstall. Latest version must be **0.8.2**.
-4. Start, then open the web UI on port 8088.
-
-The local build downloads Python packages and can take several minutes.
+1. Stop the app if it is running.
+2. Settings → Apps → three-dot menu → Repositories → reload.
+3. Latest version must read **0.8.3**. Install or update.
+4. The build takes several minutes. Watch Settings → System → Logs (Supervisor).
+5. Start, then open port 8088.
