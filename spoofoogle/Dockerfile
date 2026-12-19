@@ -19,6 +19,8 @@ RUN apt-get update \
       ffmpeg \
       libpcap0.8t64 \
       iproute2 \
+      nftables \
+      iptables \
       procps \
  && rm -rf /var/lib/apt/lists/* \
  && python3 -c 'import sys; assert sys.version_info >= (3, 12), sys.version'
@@ -38,7 +40,7 @@ COPY rootfs /
 RUN chmod a+x /run.sh
 
 LABEL \
-  io.hass.version="0.8.10" \
+  io.hass.version="0.8.11" \
   io.hass.type="addon" \
   io.hass.name="Spoofoogle" \
   maintainer="Qlimuli" \
