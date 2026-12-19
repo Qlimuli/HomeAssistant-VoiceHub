@@ -2,11 +2,13 @@
 
 Upstream: [bskrobek/spoofoogle](https://github.com/bskrobek/spoofoogle)
 
-## Update grayed out?
+## Version 0.8.2
 
-1. **Stop** the add-on first.
-2. Reload the repository under Settings → Apps → ⋮ → Repositories.
-3. Open Spoofoogle again — **Update** should become clickable.
-4. If still gray: Uninstall → Install again (version must show **0.8.1**).
+Fixes the aarch64 build. The previous image fell back to Alpine (`apt-get: not found`). This version builds on Debian Python 3.12 directly.
 
-Local builds (no published Docker image) always rebuild on the device; that can take several minutes.
+1. Stop the add-on if it is running.
+2. Settings → Apps → ⋮ → Repositories → reload.
+3. Update or reinstall. Latest version must be **0.8.2**.
+4. Start, then open the web UI on port 8088.
+
+The local build downloads Python packages and can take several minutes.

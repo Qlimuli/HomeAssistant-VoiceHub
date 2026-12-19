@@ -1,5 +1,6 @@
-ARG BUILD_FROM=python:3.12-slim-bookworm
-FROM ${BUILD_FROM}
+# Do NOT use ARG BUILD_FROM. Supervisor injects ghcr.io/home-assistant/base
+# (Alpine) when build.yaml is missing or invalid, and that image has no apt-get.
+FROM docker.io/library/python:3.12-slim-bookworm
 
 ENV LANG=C.UTF-8 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -36,7 +37,7 @@ LABEL \
   io.hass.name="Spoofoogle" \
   io.hass.description="Spoofoogle voice assistant (upstream bskrobek/spoofoogle)" \
   io.hass.type="addon" \
-  io.hass.version="0.8.1" \
+  io.hass.version="0.8.2" \
   maintainer="Qlimuli" \
   org.opencontainers.image.source="https://github.com/Qlimuli/spoofoogle-ha-addon"
 
