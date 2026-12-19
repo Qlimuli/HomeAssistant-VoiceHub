@@ -38,7 +38,7 @@ COPY rootfs /
 RUN chmod a+x /run.sh
 
 LABEL \
-  io.hass.version="0.8.5" \
+  io.hass.version="0.8.6" \
   io.hass.type="addon" \
   io.hass.name="Spoofoogle" \
   maintainer="Qlimuli" \
