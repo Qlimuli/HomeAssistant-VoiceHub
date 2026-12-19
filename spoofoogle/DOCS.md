@@ -2,19 +2,11 @@
 
 Upstream: [bskrobek/spoofoogle](https://github.com/bskrobek/spoofoogle)
 
-## Rebuild after this update
+## Update grayed out?
 
-Version **0.8.0-alpha.6.2** switches to **Python 3.12** (required by upstream) and starts:
+1. **Stop** the add-on first.
+2. Reload the repository under Settings → Apps → ⋮ → Repositories.
+3. Open Spoofoogle again — **Update** should become clickable.
+4. If still gray: Uninstall → Install again (version must show **0.8.1**).
 
-- `panel_server.py --port 8088` (dashboard)
-- `device_manager.py` (speaker supervisor)
-
-1. Settings → Apps → three-dot menu → Repositories → reload this repo
-2. On the Spoofoogle card: **Rebuild** (or uninstall + install)
-3. Start the add-on and open the Web UI (port 8088)
-
-First start can take several minutes (pip already done at build time; models may still download).
-
-## Limitations
-
-Host networking + elevated privileges are enabled. Full speaker interception is still best-effort inside a container; a native Linux install remains the most reliable path for production use.
+Local builds (no published Docker image) always rebuild on the device; that can take several minutes.
