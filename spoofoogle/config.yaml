@@ -1,5 +1,5 @@
 name: "Spoofoogle"
-version: "0.8.9"
+version: "0.8.10"
 slug: spoofoogle
 description: "Local voice assistant bridge for Google Home Mini and Nest Mini. Upstream bskrobek/spoofoogle."
 url: "https://github.com/bskrobek/spoofoogle"

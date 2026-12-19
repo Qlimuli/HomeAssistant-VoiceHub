@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-echo "[spoofoogle] 0.8.9 starting ($(python3 --version 2>&1))"
+echo "[spoofoogle] 0.8.10 starting ($(python3 --version 2>&1))"
 cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle missing"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
@@ -191,6 +191,38 @@ export HF_HUB_DISABLE_TELEMETRY=1
     sleep $((attempt * 20))
   done
 ) 2>&1 | sed -u 's/^/[setup] /' &
+
+# Diagnostics: browse Google Cast (mDNS) from inside the container and log what
+# is found, so "no speakers found" can be traced to the network vs. the panel.
+(
+  sleep 5
+  /opt/spoofoogle/.venv/bin/python -I - <<'PY'
+import socket, time
+try:
+    from zeroconf import ServiceBrowser, Zeroconf
+except Exception as error:
+    print("mdns probe: zeroconf not importable:", error); raise SystemExit
+found = {}
+class Listener:
+    def add_service(self, zc, type_, name):
+        info = zc.get_service_info(type_, name, 3000)
+        if info:
+            props = {k.decode(): (v.decode(errors="replace") if v else "") for k, v in info.properties.items()}
+            found[name] = (info.parsed_addresses(), props.get("fn", ""), props.get("md", ""), props.get("ve", ""))
+    def update_service(self, *a): pass
+    def remove_service(self, *a): pass
+try:
+    zc = Zeroconf()
+    ServiceBrowser(zc, "_googlecast._tcp.local.", Listener())
+    time.sleep(12)
+    zc.close()
+except Exception as error:
+    print("mdns probe: error:", repr(error)); raise SystemExit
+print("mdns probe: host", socket.gethostname(), "- _googlecast._tcp devices found:", len(found))
+for name, (addrs, fn, md, ve) in sorted(found.items()):
+    print("mdns probe:  ", fn or name, md, addrs, "ve=" + ve)
+PY
+) 2>&1 | sed -u 's/^/[mdns-probe] /' &
 
 cd /opt/spoofoogle/app
 echo "[spoofoogle] device_manager in background"

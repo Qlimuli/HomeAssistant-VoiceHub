@@ -1,4 +1,4 @@
-# Spoofoogle 0.8.9
+# Spoofoogle 0.8.10
 
 ## Access the dashboard
 
@@ -15,3 +15,4 @@ Access from the public internet is still blocked.
 0.8.7 relaxes the upstream LAN-only Host/peer check so the panel is reachable in Home Assistant before network onboarding is complete.
 0.8.8 fixes the `/api/codex/models` crash (missing Codex CLI now returns a normal error instead of a traceback), downloads speech models over plain HTTPS with retries (Hugging Face Xet CDN errors) and keeps them in `/data` across updates.
 0.8.9 removes the well-known default password (a random one is generated when `panel_password` is empty or still the old default) and shows the `device_manager` output in the add-on log.
+0.8.10 logs a Google Cast mDNS probe at startup (`[mdns-probe]`) to help diagnose speaker discovery.
