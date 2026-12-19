@@ -38,12 +38,11 @@ COPY rootfs /
 RUN chmod a+x /run.sh
 
 LABEL \
-  io.hass.name="Spoofoogle" \
-  io.hass.description="Spoofoogle voice assistant" \
+  io.hass.version="0.8.5" \
   io.hass.type="addon" \
-  io.hass.version="0.8.4" \
+  io.hass.name="Spoofoogle" \
   maintainer="Qlimuli" \
   org.opencontainers.image.source="https://github.com/Qlimuli/spoofoogle-ha-addon"
 
 ENTRYPOINT []
-CMD [ "/run.sh" ]
+CMD ["/run.sh"]
