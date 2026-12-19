@@ -1,26 +1,22 @@
-ARG BUILD_FROM
+ARG BUILD_FROM=python:3.12-slim-bookworm
 FROM ${BUILD_FROM}
 
-# Use the architecture-specific base image supplied by the Supervisor / builder.
-# build.yaml maps amd64/aarch64 to the official Debian bookworm bases.
+ENV LANG=C.UTF-8 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-ENV LANG=C.UTF-8
-
-# Minimal system packages needed to clone + run the upstream Python app
+# System libraries required by upstream (audio, capture, network tools)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates \
       curl \
       git \
-      python3 \
-      python3-venv \
-      python3-dev \
-      python3-pip \
       build-essential \
       libsndfile1 \
       ffmpeg \
       libpcap0.8 \
       iproute2 \
+      procps \
  && rm -rf /var/lib/apt/lists/*
 
 ARG UPSTREAM_REPO=https://github.com/bskrobek/spoofoogle.git
@@ -28,10 +24,9 @@ ARG UPSTREAM_REF=v0.8.0-alpha.6
 
 WORKDIR /opt/spoofoogle
 
-# Shallow clone of a known upstream tag
 RUN git clone --depth 1 --branch "${UPSTREAM_REF}" "${UPSTREAM_REPO}" .
 
-# Python venv + requirements from upstream
+# venv with Python 3.12 from the base image
 RUN python3 -m venv /opt/spoofoogle/.venv \
  && /opt/spoofoogle/.venv/bin/pip install --no-cache-dir --upgrade pip \
  && /opt/spoofoogle/.venv/bin/pip install --no-cache-dir -r linux/requirements.txt
@@ -43,7 +38,7 @@ LABEL \
   io.hass.name="Spoofoogle" \
   io.hass.description="Spoofoogle voice assistant (upstream bskrobek/spoofoogle)" \
   io.hass.type="addon" \
-  io.hass.version="0.8.0-alpha.6.1" \
+  io.hass.version="0.8.0-alpha.6.2" \
   maintainer="Qlimuli" \
   org.opencontainers.image.source="https://github.com/Qlimuli/spoofoogle-ha-addon"
 

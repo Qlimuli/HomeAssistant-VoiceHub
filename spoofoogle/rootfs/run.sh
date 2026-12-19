@@ -1,65 +1,60 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "[spoofoogle] Starting add-on entrypoint..."
+echo "[spoofoogle] entrypoint starting (Python $(python3 --version 2>&1))"
 
 cd /opt/spoofoogle
 
-# Persistent data lives under /data (Supervisor always mounts this)
 mkdir -p /data/spoofoogle
-export SPOOFOOGLE_DATA="/data/spoofoogle"
+export HOME=/data/spoofoogle
+export SPOOFOOGLE_DATA=/data/spoofoogle
+export PYTHONDONTWRITEBYTECODE=1
 
-# Optional first-run password from add-on options (if the Supervisor injects options.json)
+# Read add-on options if present
 OPTIONS_FILE="/data/options.json"
+SPEECH_LANG=en
+WHISPER_MODEL=base
+PANEL_PASSWORD=""
 if [[ -f "${OPTIONS_FILE}" ]]; then
-  # Very light parsing – avoid depending on jq being present
-  PANEL_PASSWORD=$(python3 -c "import json,sys; print(json.load(open('${OPTIONS_FILE}')).get('panel_password') or '')" 2>/dev/null || true)
-  SPEECH_LANG=$(python3 -c "import json,sys; print(json.load(open('${OPTIONS_FILE}')).get('speech_language') or 'en')" 2>/dev/null || echo en)
-  WHISPER_MODEL=$(python3 -c "import json,sys; print(json.load(open('${OPTIONS_FILE}')).get('whisper_model') or 'base')" 2>/dev/null || echo base)
-  if [[ -n "${PANEL_PASSWORD}" ]]; then
-    export SPOOFOOGLE_PANEL_PASSWORD="${PANEL_PASSWORD}"
-  fi
-else
-  SPEECH_LANG=en
-  WHISPER_MODEL=base
+  SPEECH_LANG=$(python3 -c "import json; print(json.load(open('${OPTIONS_FILE}')).get('speech_language') or 'en')" 2>/dev/null || echo en)
+  WHISPER_MODEL=$(python3 -c "import json; print(json.load(open('${OPTIONS_FILE}')).get('whisper_model') or 'base')" 2>/dev/null || echo base)
+  PANEL_PASSWORD=$(python3 -c "import json; print(json.load(open('${OPTIONS_FILE}')).get('panel_password') or '')" 2>/dev/null || true)
+fi
+
+if [[ -n "${PANEL_PASSWORD}" ]]; then
+  export SPOOFOOGLE_PANEL_PASSWORD="${PANEL_PASSWORD}"
 fi
 
 echo "[spoofoogle] speech_language=${SPEECH_LANG} whisper_model=${WHISPER_MODEL}"
 
 if [[ ! -x .venv/bin/python ]]; then
-  echo "[spoofoogle] ERROR: venv missing – image build incomplete"
+  echo "[spoofoogle] FATAL: .venv missing"
   sleep infinity
 fi
 
-# Best-effort upstream configure (non-fatal)
+# Best-effort first-run config (non-interactive)
 if [[ -f linux/configure_install.py ]]; then
   .venv/bin/python linux/configure_install.py \
     --speech-language "${SPEECH_LANG}" \
     --whisper-model "${WHISPER_MODEL}" \
-    --yes 2>/dev/null || echo "[spoofoogle] configure_install skipped/failed (ok on re-run)"
+    --yes 2>&1 || echo "[spoofoogle] configure_install exited non-zero (may be ok)"
 fi
 
-# Try to locate a long-running process. Upstream is systemd-oriented;
-# we keep the container alive and surface a clear message.
-echo "[spoofoogle] Looking for panel / device-manager entrypoints..."
-
-if [[ -f app/device_manager.py ]]; then
-  echo "[spoofoogle] Starting device_manager (background)..."
-  .venv/bin/python -m app.device_manager &
+# Ensure models exist (can take time / disk)
+if [[ -f app/speech_models.py ]]; then
+  echo "[spoofoogle] ensuring Whisper model '${WHISPER_MODEL}' ..."
+  .venv/bin/python app/speech_models.py --root app --whisper "${WHISPER_MODEL}" 2>&1 || echo "[spoofoogle] model download skipped/failed"
 fi
 
-# Common patterns; fall through to keep-alive if none match
-if [[ -f app/panel_server.py ]]; then
-  exec .venv/bin/python -m app.panel_server
-elif [[ -f app/panel.py ]]; then
-  exec .venv/bin/python -m app.panel
-elif [[ -d app ]] && .venv/bin/python -c "import app" 2>/dev/null; then
-  # Last resort: try module-style start documented by upstream later
-  echo "[spoofoogle] No known panel entrypoint found."
-  echo "[spoofoogle] Upstream is designed for systemd on a full Linux host."
-  echo "[spoofoogle] Container stays running so you can inspect with 'ha addons logs spoofoogle'."
-  exec sleep infinity
-else
-  echo "[spoofoogle] Source tree incomplete."
-  exec sleep infinity
-fi
+# Upstream services (from install_generic.py):
+#   panel:  python -u -B app/panel_server.py --port 8088   (cwd = app)
+#   manager: python -u -B app/device_manager.py             (cwd = app)
+
+cd /opt/spoofoogle/app
+
+echo "[spoofoogle] starting device_manager ..."
+../.venv/bin/python -u -B device_manager.py &
+MANAGER_PID=$!
+
+echo "[spoofoogle] starting panel_server on :8088 ..."
+exec ../.venv/bin/python -u -B panel_server.py --port 8088
