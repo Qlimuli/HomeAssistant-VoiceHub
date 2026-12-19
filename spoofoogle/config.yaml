@@ -1,10 +1,7 @@
 name: "Spoofoogle"
-version: "0.8.5"
+version: "0.8.6"
 slug: spoofoogle
-description: >-
-  Local voice assistant bridge for Google Home Mini (Gen1) and Nest Mini (Gen2).
-  Native Hey Google, local Whisper + Piper, optional Home Assistant via MCP.
-  Upstream: https://github.com/bskrobek/spoofoogle (experimental alpha, firmware 3.78.540761 only).
+description: "Local voice assistant bridge for Google Home Mini and Nest Mini. Upstream bskrobek/spoofoogle."
 url: "https://github.com/bskrobek/spoofoogle"
 arch:
   - amd64
@@ -12,7 +9,7 @@ arch:
 init: false
 startup: application
 boot: auto
-stage: experimental
+stage: stable
 host_network: true
 privileged:
   - NET_ADMIN
@@ -24,8 +21,7 @@ ports:
   8088/tcp: 8088
 ports_description:
   8088/tcp: Spoofoogle web dashboard (LAN only)
-webui: "http://[HOST]:8088"
-watchdog: "http://[HOST]:8088/"
+webui: "http://[HOST]:[PORT:8088]"
 options:
   speech_language: de
   whisper_model: base
@@ -34,5 +30,5 @@ options:
 schema:
   speech_language: list(en|pl|de|fr|es|it|nl)
   whisper_model: list(tiny|base|small|medium)
-  panel_password: password
+  panel_password: str
   log_level: list(trace|debug|info|warning|error)

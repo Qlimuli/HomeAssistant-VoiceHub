@@ -1,8 +1,7 @@
-# Spoofoogle 0.8.4
+# Spoofoogle 0.8.6
 
-The dashboard starts immediately. Whisper downloads in the background and no longer blocks port 8088.
+0.8.5 used an invalid `watchdog` URL, so the Supervisor dropped the app from the store.
+This version is `stage: stable` and uses a valid web UI URL.
 
-Open `http://<Home-Assistant-IP>:8088` from the same LAN.
-Default password: `spoofoogle-local` (set `panel_password` in the app options, at least 12 characters).
-
-The Home Assistant Web UI button can be refused by Spoofoogle's LAN check. Use the host IP directly.
+Open `http://<Home-Assistant-IP>:8088` from the LAN.
+Password: `spoofoogle-local` unless you changed `panel_password`.
