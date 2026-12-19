@@ -1,5 +1,3 @@
-# Debian trixie on GHCR: glibc + Python 3.13 + apt.
-# Do not use ARG BUILD_FROM. Supervisor injects the Alpine base otherwise.
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ENV LANG=C.UTF-8 \
@@ -41,10 +39,11 @@ RUN chmod a+x /run.sh
 
 LABEL \
   io.hass.name="Spoofoogle" \
-  io.hass.description="Spoofoogle voice assistant (upstream bskrobek/spoofoogle)" \
+  io.hass.description="Spoofoogle voice assistant" \
   io.hass.type="addon" \
-  io.hass.version="0.8.3" \
+  io.hass.version="0.8.4" \
   maintainer="Qlimuli" \
   org.opencontainers.image.source="https://github.com/Qlimuli/spoofoogle-ha-addon"
 
+ENTRYPOINT []
 CMD [ "/run.sh" ]

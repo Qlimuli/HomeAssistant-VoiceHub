@@ -1,5 +1,5 @@
 name: "Spoofoogle"
-version: "0.8.3"
+version: "0.8.4"
 slug: spoofoogle
 description: >-
   Local voice assistant bridge for Google Home Mini (Gen1) and Nest Mini (Gen2).
@@ -24,14 +24,14 @@ ports:
   8088/tcp: 8088
 ports_description:
   8088/tcp: Spoofoogle web dashboard (LAN only)
-webui: "http://[HOST]:[PORT:8088]"
+webui: "http://[HOST]:8088"
 options:
-  speech_language: en
+  speech_language: de
   whisper_model: base
-  panel_password: ""
+  panel_password: "spoofoogle-local"
   log_level: info
 schema:
   speech_language: list(en|pl|de|fr|es|it|nl)
   whisper_model: list(tiny|base|small|medium)
-  panel_password: str?
+  panel_password: password
   log_level: list(trace|debug|info|warning|error)

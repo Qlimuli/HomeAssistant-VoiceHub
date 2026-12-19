@@ -1,9 +1,8 @@
-# Spoofoogle
+# Spoofoogle 0.8.4
 
-Version **0.8.3** builds from `ghcr.io/home-assistant/base-debian:trixie` (Python 3.13). No Docker Hub pull.
+The dashboard starts immediately. Whisper downloads in the background and no longer blocks port 8088.
 
-1. Stop the app if it is running.
-2. Settings → Apps → three-dot menu → Repositories → reload.
-3. Latest version must read **0.8.3**. Install or update.
-4. The build takes several minutes. Watch Settings → System → Logs (Supervisor).
-5. Start, then open port 8088.
+Open `http://<Home-Assistant-IP>:8088` from the same LAN.
+Default password: `spoofoogle-local` (set `panel_password` in the app options, at least 12 characters).
+
+The Home Assistant Web UI button can be refused by Spoofoogle's LAN check. Use the host IP directly.
