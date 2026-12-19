@@ -1,0 +1,48 @@
+name: "Spoofoogle"
+version: "0.8.0-alpha.6"
+slug: spoofoogle
+description: >-
+  Local voice assistant bridge for Google Home Mini (Gen1) and Nest Mini (Gen2).
+  Uses the speaker's native "Hey Google" wake word, local Whisper + Piper,
+  optional Home Assistant control via MCP, and Codex CLI / OpenAI / DeepSeek.
+  Based on the upstream project https://github.com/bskrobek/spoofoogle.
+  Experimental alpha – firmware 3.78.540761 only.
+url: "https://github.com/bskrobek/spoofoogle"
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+stage: experimental
+host_network: true
+privileged:
+  - NET_ADMIN
+  - NET_RAW
+  - SYS_ADMIN
+map:
+  - type: data
+    read_only: false
+  - type: share
+    read_only: false
+ports:
+  8088/tcp: 8088
+ports_description:
+  8088/tcp: Spoofoogle web dashboard (LAN only – do not expose to the Internet)
+webui: "http://[HOST]:[PORT:8088]"
+options:
+  upstream_ref: "v0.8.0-alpha.6"
+  speech_language: "en"
+  whisper_model: "base"
+  panel_password: ""
+  log_level: info
+schema:
+  upstream_ref: str
+  speech_language: list(en|pl|de|fr|es|it|nl)
+  whisper_model: list(tiny|base|small|medium)
+  panel_password: password
+  log_level: list(trace|debug|info|warning|error)
+inventory:
+  - name: "Dashboard"
+    description: "Spoofoogle web UI"
+    url: "http://[HOST]:[PORT:8088]"
