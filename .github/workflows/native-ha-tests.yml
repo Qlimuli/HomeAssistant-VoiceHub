@@ -3,7 +3,7 @@ name: Native Home Assistant integration tests
 on:
   push:
     branches:
-      - feature/native-home-assistant
+      - main
   pull_request:
     branches:
       - main
