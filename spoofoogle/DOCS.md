@@ -17,3 +17,19 @@ Access from the public internet is still blocked.
 0.8.9 removes the well-known default password (a random one is generated when `panel_password` is empty or still the old default) and shows the `device_manager` output in the add-on log.
 0.8.10 logs a Google Cast mDNS probe at startup (`[mdns-probe]`) to help diagnose speaker discovery.
 0.8.11 installs `nftables`/`iptables` in the image: `device_manager` crashed with `FileNotFoundError: /usr/sbin/nft`.
+
+
+## Native Home Assistant integration (0.9.0)
+
+The add-on can access Home Assistant Core directly through the Supervisor API. No separately hosted HA-MCP server is required for the native device-control path.
+
+1. Open the Spoofoogle dashboard and select **Home-Assistant-Geräte** in the sidebar.
+2. Load the entity list. Areas and entity names are read from Home Assistant's registries.
+3. Explicitly select each entity that Spoofoogle may control and save the allowlist.
+4. Use unambiguous German commands such as **„Schalte das Licht im Wohnzimmer ein“** or **„Schalte Stehlampe aus“**.
+
+New entities are denied by default. Every native service call is checked against the saved allowlist on the server. The first implementation intentionally supports a limited set of explicit on/off commands; ambiguous requests are not executed. The native API path supports the entity domains and services listed in `ha_native.py`.
+
+The add-on option `homeassistant_api: true` enables the Supervisor-provided Core API token. The token is not displayed in the dashboard and is not stored in the allowlist file. The permission file is stored in `/data/spoofoogle/ha_native_permissions.json` with restrictive file permissions.
+
+**Scope:** This removes the external MCP requirement for entity discovery and the native, allowlist-enforced commands implemented here. Other upstream features that use the optional MCP connection remain separate. Google Home's Gemini is not exposed as a public, unlimited developer API; this add-on does not claim to call such an API.
