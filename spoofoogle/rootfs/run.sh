@@ -49,7 +49,7 @@ if ! "${PYTHON}" -c "import sys; assert sys.version_info >= (3, 12); import cryp
   exit 1
 fi
 
-echo "[spoofoogle] preparing legacy internal panel-auth record"
+echo "[spoofoogle] Bereite internen Panel-Zugriff vor"
 ${PYTHON} - <<'PY'
 import os, sys
 from pathlib import Path
@@ -65,7 +65,7 @@ PY
 
 # HA add-on: relax panel_access so the dashboard is reachable on the LAN
 # before network onboarding and with Host headers like HA IP / *.local.
-echo "[spoofoogle] applying HA panel access patch"
+echo "[spoofoogle] Aktiviere Home-Assistant-Panelzugriff"
 ${PYTHON} - <<'PY'
 from pathlib import Path
 path = Path("/opt/spoofoogle/app/network_environment.py")
@@ -129,7 +129,7 @@ PY
 # The Codex CLI is not part of this add-on. Upstream only catches ValueError in
 # /api/codex/models, so the missing CLI (RuntimeError) killed the request thread
 # with a traceback on every poll. Turn it into a regular 400 JSON error instead.
-echo "[spoofoogle] applying Codex model catalog patch"
+echo "[spoofoogle] Prüfe Codex-Modellkatalog"
 ${PYTHON} - <<'PY'
 from pathlib import Path
 path = Path("/opt/spoofoogle/app/codex_model_catalog.py")
@@ -241,26 +241,46 @@ cd /opt/spoofoogle/app
 # FileNotFoundError when assets/certs/leaf_chain_new3.pem was absent.
 echo "[spoofoogle] Prüfe TLS-Zertifikate und Python-Abhängigkeiten für den Lautsprechertransport"
 export ALLOW_LEGACY_TLS_BOOTSTRAP
+TLS_READY=0
+TLS_ERROR="tls_check_failed"
 if timeout 120 "${PYTHON}" - <<'PY'
 import os
 from pathlib import Path
 from setup_tls import ensure
 root = Path("/opt/spoofoogle/app")
-result = ensure(root, automatic=(os.environ.get("ALLOW_LEGACY_TLS_BOOTSTRAP") == "true"))
-if not result.get("ready"):
-    raise SystemExit("TLS-Prüfung nicht erfolgreich")
-print("TLS-Zertifikate geprüft:", result.get("host_count", 0), "Dienste")
+try:
+    result = ensure(root, automatic=(os.environ.get("ALLOW_LEGACY_TLS_BOOTSTRAP") == "true"))
+    if not result.get("ready"):
+        raise SystemExit("tls_check_failed")
+    print("TLS-Prüfung erfolgreich:", result.get("host_count", 0), "Dienste")
+except Exception as error:
+    code = getattr(error, "code", None) or type(error).__name__
+    print("TLS-Prüfung fehlgeschlagen:", code)
+    raise SystemExit(2)
 PY
 then
+  TLS_READY=1
   echo "[spoofoogle] TLS-Prüfung erfolgreich; Geräteverwaltung wird gestartet"
-  "${PYTHON}" -u -B device_manager.py 2>&1 | sed -u 's/^/[device_manager] /' &
+  "${PYTHON}" -u -B device_manager.py 2>&1 | sed -u 's/^/[Geräteverwaltung] /' &
 else
-  echo "[spoofoogle] WARNUNG: Lautsprecherverwaltung bleibt deaktiviert, bis ein gültiges TLS-Bundle vorhanden ist. Der Legacy-Bootstrap mit widerrufenem Zwischenzertifikat ist standardmäßig deaktiviert. Nur bei bewusster Risikoakzeptanz in der Add-on-Konfiguration aktivieren; danach neu starten."
+  echo "[spoofoogle] FEHLER: Lautsprecherverwaltung deaktiviert – TLS-Zertifikatsbundle fehlt oder ist ungültig."
+  echo "[spoofoogle] HINWEIS: Bitte im Voice Hub unter Einrichtung → TLS ein gültiges Zertifikatsbundle bereitstellen."
+  echo "[spoofoogle] SICHERHEIT: Der Legacy-Bootstrap mit widerrufenem Zwischenzertifikat bleibt standardmäßig deaktiviert."
 fi
+"${PYTHON}" - <<PY
+import json,time
+from pathlib import Path
+Path("/opt/spoofoogle/runtime").mkdir(parents=True,exist_ok=True)
+Path("/opt/spoofoogle/runtime/speaker_manager_status.json").write_text(json.dumps({
+ "tls_ready": bool(int("${TLS_READY}")),
+ "checked_at": time.time(),
+ "reason": "ready" if "${TLS_READY}" == "1" else "tls_bundle_required"
+},ensure_ascii=False)+"\\n",encoding="utf-8")
+PY
 
 # Host-network add-ons must use the dynamic port allocated for Ingress.
 # The port is provided by the Supervisor's own add-on info endpoint.
-echo "[spoofoogle] retrieving Supervisor-assigned ingress port"
+echo "[spoofoogle] Ermittle den von Supervisor zugewiesenen Ingress-Port"
 INGRESS_PORT=$(${PYTHON} - <<'PY'
 import json
 import os
@@ -294,5 +314,5 @@ if [[ ! "${INGRESS_PORT}" =~ ^[0-9]{1,5}$ ]] || (( INGRESS_PORT < 1 || INGRESS_P
   exit 1
 fi
 
-echo "[spoofoogle] Voice Hub Ingress listening on 0.0.0.0:${INGRESS_PORT}"
+echo "[spoofoogle] Voice Hub Ingress lauscht auf 0.0.0.0:${INGRESS_PORT}"
 exec ${PYTHON} -u -B panel_server.py --host 0.0.0.0 --port "${INGRESS_PORT}"
