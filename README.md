@@ -25,3 +25,8 @@ If it still fails silently:
 ## Important
 
 This is an experimental packaging. Spoofoogle is alpha software and designed for a dedicated Linux host. The add-on uses host networking and elevated privileges; full speaker preparation may still require the native installer from the upstream project.
+
+
+## Native Home Assistant device control
+
+The custom development branch adds a direct Supervisor/Core API integration, an entity-level permission page and local German on/off voice intents. No external HA-MCP server is required for this native path. See [add-on documentation](spoofoogle/DOCS.md) for setup, permission boundaries and current intent coverage.

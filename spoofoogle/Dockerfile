@@ -34,13 +34,13 @@ RUN git clone --depth 1 --branch "${UPSTREAM_REF}" "${UPSTREAM_REPO}" .
 
 RUN python3 -m venv /opt/spoofoogle/.venv \
  && /opt/spoofoogle/.venv/bin/pip install --no-cache-dir --upgrade pip \
- && /opt/spoofoogle/.venv/bin/pip install --no-cache-dir -r linux/requirements.txt
+ && /opt/spoofoogle/.venv/bin/pip install --no-cache-dir -r linux/requirements.txt 'websocket-client>=1.8,<2'
 
 COPY rootfs /
 RUN chmod a+x /run.sh
 
 LABEL \
-  io.hass.version="0.8.11" \
+  io.hass.version="0.9.0" \
   io.hass.type="addon" \
   io.hass.name="Spoofoogle" \
   maintainer="Qlimuli" \
