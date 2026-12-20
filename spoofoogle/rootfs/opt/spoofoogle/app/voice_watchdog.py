@@ -1,8 +1,12 @@
 """Background integrity monitor for local Assist permissions, speakers and command dispatch."""
 from __future__ import annotations
 
+import json
+import os
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 _lock = threading.RLock()
 _state = {
@@ -101,16 +105,64 @@ def start(root, interval=30):
 def snapshot():
     with _lock:
         result = dict(_state)
+        try:
+            shared = json.loads(_runtime_path().read_text(encoding="utf-8"))
+            for key in ("last_command_at", "last_command_ok", "command_failures", "last_command_message"):
+                if key in shared:
+                    result[key] = shared[key]
+        except (OSError, ValueError):
+            pass
     checked = result["checked_at"]
     if checked and int(time.time()) - checked > 90:
         result.update(healthy=False, message="Watchdog-Prüfung ist überfällig.")
     return result
 
 
+def _runtime_path():
+    return Path(os.environ.get("SPOOFOOGLE_DATA_DIR", "/data/spoofoogle")) / "voice_watchdog_runtime.json"
+
+
 def record_execution(ok, message=""):
-    with _lock:
-        _state["last_command_at"] = int(time.time())
-        _state["last_command_ok"] = bool(ok)
-        if not ok:
-            _state["command_failures"] += 1
-        _state["last_command_message"] = str(message)[:160]
+    """Persist execution telemetry so isolated per-speaker workers share one dashboard."""
+    path = _runtime_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_suffix(".lock")
+    with _lock, lock_path.open("a+", encoding="utf-8") as lock_file:
+        try:
+            import fcntl
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        except ImportError:
+            pass
+        try:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+            failures = int(data.get("command_failures", 0) or 0)
+            if not ok:
+                failures += 1
+            data.update({
+                "last_command_at": int(time.time()),
+                "last_command_ok": bool(ok),
+                "command_failures": failures,
+                "last_command_message": str(message)[:160],
+            })
+            fd, pending = tempfile.mkstemp(prefix=".voice-watchdog-", dir=str(path.parent))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as output:
+                    json.dump(data, output, ensure_ascii=False)
+                    output.write("\\n")
+                os.chmod(pending, 0o600)
+                os.replace(pending, path)
+            finally:
+                if os.path.exists(pending):
+                    os.unlink(pending)
+            _state.update({key: data[key] for key in (
+                "last_command_at", "last_command_ok", "command_failures", "last_command_message"
+            ) if key in data})
+        finally:
+            try:
+                import fcntl
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            except ImportError:
+                pass
