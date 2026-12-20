@@ -91,7 +91,7 @@ def handle(question, root=None):
     allowed = [item for item in candidates if item.get("allowed")]
     if not allowed:
         return "Das passende Gerät ist in Spoofoogle nicht freigegeben. Bitte aktiviere es zuerst unter „Home-Assistant-Geräte“."
-    if not room and len(candidates) != 1:
+    if len(candidates) > 1 and not (room and domain_hint):
         return "Ich habe mehrere passende Geräte gefunden. Bitte nenne zusätzlich den Raum oder den vollständigen Gerätenamen."
     service_by_domain = {
         "light": ("turn_on", "turn_off"),
