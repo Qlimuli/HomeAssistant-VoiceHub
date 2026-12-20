@@ -41,6 +41,7 @@ p{margin:6px 0}
 .subline{color:var(--vh-muted);font-size:13px;margin-top:3px}
 .header-actions,.actions,.inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .nav{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--vh-border);padding-bottom:12px;margin-bottom:18px}
+.button-link{display:inline-flex;align-items:center;text-decoration:none;border:0;border-radius:9px;padding:10px 14px;background:var(--vh-primary);color:white;font-weight:600;white-space:nowrap}
 .nav button{background:transparent;color:var(--vh-muted);border:1px solid transparent}
 .nav button[aria-current=page]{background:var(--vh-card);border-color:var(--vh-border);color:var(--vh-text)}
 .view[hidden]{display:none}
@@ -128,8 +129,8 @@ td{font-size:13px}
 
 <section id="view-devices" class="view" hidden>
  <section class="card">
-  <div class="card-head"><div><h2>Home-Assistant-Geräte verwalten</h2><p class="muted">Aktiviere gezielt die Entitäten, die deine lokalen Google-Home-Lautsprecher über Assist steuern dürfen.</p></div><span id="device-count" class="chip">–</span></div>
-  <div class="warning"><b>Wichtig:</b> Geräte werden zuerst über ihre Hersteller-Integration in Home Assistant eingebunden. Voice Hub übernimmt alle registrierten Geräte und Entitäten und fügt sie durch deine Auswahl zur lokalen Assist-Freigabeliste hinzu. Neue Entitäten sind standardmäßig gesperrt.</div>
+  <div class="card-head"><div><h2>Home-Assistant-Geräte verwalten</h2><p class="muted">Aktiviere gezielt die Entitäten, die deine lokalen Google-Home-Lautsprecher über Assist steuern dürfen.</p></div><a class="button-link" href="/config/integrations" target="_top" rel="noopener">＋ Gerät in Home Assistant hinzufügen</a><span id="device-count" class="chip">–</span></div>
+  <div class="warning"><b>Wichtig:</b> Physische Geräte müssen zuerst über ihre Hersteller-Integration in Home Assistant eingebunden werden. Nutze dafür den Button oben. Voice Hub übernimmt anschließend die HA-Geräte und verwaltet deren Freigaben. Scripts, Szenen, Automationen und Button-Entitäten sind standardmäßig gesperrt, weil sie indirekt weitere Geräte steuern können. Neue Entitäten sind ebenfalls gesperrt.</div>
   <div class="toolbar"><input id="device-filter" type="search" placeholder="Nach Gerät, Entität, Raum oder Hersteller suchen …" aria-label="Geräte suchen"><button id="reload-devices" class="secondary" type="button">Geräte neu laden</button><button id="enable-filtered" class="secondary" type="button">Gefundene freigeben</button><button id="disable-all" class="secondary" type="button">Alle sperren</button><button id="save-permissions" type="button">Freigaben speichern</button></div>
   <div class="inline"><span id="permission-count" class="muted">0 Entitäten freigegeben</span><span id="permission-dirty" class="chip">Gespeichert</span></div>
   <div id="device-groups" class="device-grid" style="margin-top:12px"><div class="empty">Lade HA-Geräte …</div></div>
