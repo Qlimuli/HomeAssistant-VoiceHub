@@ -1,0 +1,25 @@
+name: Native Home Assistant integration tests
+
+on:
+  push:
+    branches:
+      - feature/native-home-assistant
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile custom add-on modules
+        run: |
+          python -m compileall -q spoofoogle/rootfs/opt/spoofoogle/app
+      - name: Run native HA permission and intent tests
+        run: |
+          python -m unittest discover -s tests -p 'test_ha_native.py' -v
