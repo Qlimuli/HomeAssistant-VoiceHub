@@ -111,16 +111,18 @@ def _catalog():
     states = _request("GET", "/states")
     if not isinstance(states, list) or len(states) > MAX_ENTITIES:
         raise RuntimeError("Ungültige oder zu große Entity-Liste von Home Assistant.")
-    entity_registry, device_registry, area_registry = _websocket_commands([
+    entity_registry, device_registry, area_registry, floor_registry = _websocket_commands([
         ("config/entity_registry/list", {}),
         ("config/device_registry/list", {}),
         ("config/area_registry/list", {}),
+        ("config/floor_registry/list", {}),
     ])
-    if not all(isinstance(value, list) for value in (entity_registry, device_registry, area_registry)):
+    if not all(isinstance(value, list) for value in (entity_registry, device_registry, area_registry, floor_registry)):
         raise RuntimeError("Home-Assistant-Registry ist unvollständig.")
     entities = {row.get("entity_id"): row for row in entity_registry if isinstance(row, dict)}
     devices = {row.get("id"): row for row in device_registry if isinstance(row, dict)}
-    areas = {row.get("area_id"): row.get("name") for row in area_registry if isinstance(row, dict)}
+    areas = {row.get("area_id"): row for row in area_registry if isinstance(row, dict)}
+    floors = {row.get("floor_id"): row for row in floor_registry if isinstance(row, dict)}
     output = []
     for state in states:
         if not isinstance(state, dict):
@@ -131,26 +133,36 @@ def _catalog():
         entry = entities.get(entity_id, {})
         if entry.get("disabled_by") or entry.get("hidden_by"):
             continue
-        device = devices.get(entry.get("device_id"), {})
+        device_id = entry.get("device_id")
+        device = devices.get(device_id, {})
         area_id = entry.get("area_id") or device.get("area_id")
         visited = set()
-        while not area_id and device.get("via_device_id") and device["via_device_id"] not in visited:
-            visited.add(device["via_device_id"])
-            device = devices.get(device["via_device_id"], {})
-            area_id = device.get("area_id")
+        current_device = device
+        while not area_id and current_device.get("via_device_id") and current_device["via_device_id"] not in visited:
+            visited.add(current_device["via_device_id"])
+            current_device = devices.get(current_device["via_device_id"], {})
+            area_id = current_device.get("area_id")
+        area = areas.get(area_id, {})
+        floor_id = area.get("floor_id")
         attrs = state.get("attributes") or {}
         output.append({
             "entity_id": entity_id,
             "domain": entity_id.split(".", 1)[0],
             "name": str(attrs.get("friendly_name") or entry.get("name") or entry.get("original_name") or entity_id),
+            "device_id": device_id,
+            "device_name": str(device.get("name_by_user") or device.get("name") or "Weitere Entitäten"),
+            "manufacturer": device.get("manufacturer"),
+            "model": device.get("model"),
             "area_id": area_id,
-            "area": areas.get(area_id) or "Nicht zugeordnet",
+            "area": areas.get(area_id, {}).get("name") or "Nicht zugeordnet",
+            "floor_id": floor_id,
+            "floor": floors.get(floor_id, {}).get("name") if floor_id else None,
             "state": str(state.get("state", "unknown")),
             "unit": attrs.get("unit_of_measurement"),
             "device_class": attrs.get("device_class"),
             "hvac_modes": attrs.get("hvac_modes") if isinstance(attrs.get("hvac_modes"), list) else [],
         })
-    output.sort(key=lambda item: (item["area"].casefold(), item["domain"], item["name"].casefold()))
+    output.sort(key=lambda item: (item["area"].casefold(), item["device_name"].casefold(), item["domain"], item["name"].casefold()))
     return output
 
 def _load_permissions():
@@ -168,20 +180,7 @@ def _revision(value):
     raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(raw).hexdigest()
 
-def _save_permissions(entity_ids, expected_revision):
-    if not isinstance(entity_ids, list) or len(entity_ids) > MAX_ALLOWED:
-        raise ValueError("Wähle höchstens 1.000 freigegebene Geräte-Entitäten aus.")
-    if any(not isinstance(item, str) or not ENTITY_RE.fullmatch(item) for item in entity_ids):
-        raise ValueError("Die Freigabeliste enthält eine ungültige Entity-ID.")
-    current = _load_permissions()
-    if not isinstance(expected_revision, str) or expected_revision != _revision(current):
-        raise ValueError("Die Freigabeliste wurde zwischenzeitlich geändert. Bitte neu laden.")
-    catalog = _catalog()
-    existing = {item["entity_id"] for item in catalog}
-    proposed = sorted(set(entity_ids))
-    if not set(proposed).issubset(existing):
-        raise ValueError("Mindestens eine ausgewählte Entität existiert nicht mehr in Home Assistant.")
-    value = {"entity_ids": proposed, "updated_at": int(time.time())}
+def _write_permissions(value):
     path = _permission_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, pending = tempfile.mkstemp(prefix=".ha-permissions-", dir=str(path.parent))
@@ -194,7 +193,142 @@ def _save_permissions(entity_ids, expected_revision):
     finally:
         if os.path.exists(pending):
             os.unlink(pending)
+
+
+def _chunks(items, size=250):
+    for offset in range(0, len(items), size):
+        yield items[offset:offset + size]
+
+
+def _exposure_state(catalog=None):
+    if catalog is None:
+        catalog = _catalog()
+    exposed, assist_default, google_default = _websocket_commands([
+        ("homeassistant/expose_entity/list", {}),
+        ("homeassistant/expose_new_entities/get", {"assistant": "conversation"}),
+        ("homeassistant/expose_new_entities/get", {"assistant": "cloud.google_assistant"}),
+    ])
+    if not isinstance(exposed, dict) or not isinstance(exposed.get("exposed_entities"), dict):
+        raise RuntimeError("Home Assistant lieferte keinen gültigen Assist-Freigabestatus.")
+    mapping = exposed["exposed_entities"]
+    allowed = set(_load_permissions()["entity_ids"])
+    known = {item["entity_id"] for item in catalog}
+    conversation_on = {ident for ident, flags in mapping.items()
+                       if isinstance(flags, dict) and flags.get("conversation") is True}
+    google_on = {ident for ident, flags in mapping.items()
+                 if isinstance(flags, dict) and flags.get("cloud.google_assistant") is True}
+    assist_missing = sorted((allowed & known) - conversation_on)
+    assist_extra = sorted(conversation_on & known - allowed)
+    google_extra = sorted(google_on & known)
+    return {
+        "conversation_expose_new": bool(assist_default.get("expose_new", True)) if isinstance(assist_default, dict) else True,
+        "google_expose_new": bool(google_default.get("expose_new", True)) if isinstance(google_default, dict) else True,
+        "conversation_exposed_count": len(conversation_on & known),
+        "google_exposed_count": len(google_on & known),
+        "assist_missing": assist_missing[:50],
+        "assist_extra": assist_extra[:50],
+        "google_exposed": google_extra[:50],
+        "synchronized": (not bool(assist_default.get("expose_new", True))
+                         and not bool(google_default.get("expose_new", True))
+                         and not assist_missing and not assist_extra and not google_extra),
+    }
+
+
+def apply_voice_assistant_policy(entity_ids=None):
+    """Make HA Assist the only HA voice assistant allowed to see Voice Hub devices."""
+    catalog = _catalog()
+    all_ids = sorted({item["entity_id"] for item in catalog})
+    allowed = sorted(set(_load_permissions()["entity_ids"] if entity_ids is None else entity_ids))
+    if not set(allowed).issubset(set(all_ids)):
+        raise ValueError("Die Freigabeliste enthält nicht mehr vorhandene Entitäten.")
+    commands = [
+        ("homeassistant/expose_new_entities/set", {"assistant": "conversation", "expose_new": False}),
+        ("homeassistant/expose_new_entities/set", {"assistant": "cloud.google_assistant", "expose_new": False}),
+    ]
+    for chunk in _chunks(all_ids):
+        commands.append(("homeassistant/expose_entity", {
+            "assistants": ["conversation"], "entity_ids": chunk, "should_expose": False,
+        }))
+        commands.append(("homeassistant/expose_entity", {
+            "assistants": ["cloud.google_assistant"], "entity_ids": chunk, "should_expose": False,
+        }))
+    for chunk in _chunks(allowed):
+        commands.append(("homeassistant/expose_entity", {
+            "assistants": ["conversation"], "entity_ids": chunk, "should_expose": True,
+        }))
+    _websocket_commands(commands)
+    verified = _exposure_state(catalog)
+    if not verified["synchronized"]:
+        raise RuntimeError("Home Assistant hat die lokale Assist-Freigabe nicht vollständig bestätigt.")
+    return verified
+
+
+def _save_permissions(entity_ids, expected_revision):
+    if not isinstance(entity_ids, list) or len(entity_ids) > MAX_ALLOWED:
+        raise ValueError("Wähle höchstens 1.000 Geräte-Entitäten aus.")
+    if any(not isinstance(item, str) or not ENTITY_RE.fullmatch(item) for item in entity_ids):
+        raise ValueError("Die Freigabeliste enthält eine ungültige Entity-ID.")
+    current = _load_permissions()
+    if not isinstance(expected_revision, str) or expected_revision != _revision(current):
+        raise ValueError("Die Freigabeliste wurde zwischenzeitlich geändert. Bitte neu laden.")
+    catalog = _catalog()
+    existing = {item["entity_id"] for item in catalog}
+    proposed = sorted(set(entity_ids))
+    if not set(proposed).issubset(existing):
+        raise ValueError("Mindestens eine ausgewählte Entität existiert nicht mehr in Home Assistant.")
+    value = {"entity_ids": proposed, "updated_at": int(time.time())}
+    _write_permissions(value)
+    try:
+        apply_voice_assistant_policy(proposed)
+    except Exception as error:
+        _write_permissions(current)
+        try:
+            apply_voice_assistant_policy(current["entity_ids"])
+        except Exception:
+            pass
+        raise RuntimeError("Home Assistant konnte die lokale Assist-Freigabe nicht bestätigen. Es wurde kein erfolgreicher Speichervorgang gemeldet.") from error
     return snapshot()
+
+
+def conversation_process(data):
+    """Run HA's built-in local conversation agent over the Supervisor WebSocket."""
+    if not isinstance(data, dict) or set(data) - {"text", "language", "agent_id", "conversation_id", "device_id", "satellite_id"}:
+        raise ValueError("Ungültige Home-Assistant-Konversationsanfrage.")
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+        raise ValueError("Der erkannte Sprachbefehl ist leer oder zu lang.")
+    payload = dict(data)
+    payload["agent_id"] = payload.get("agent_id") or "conversation.home_assistant"
+    result = _websocket_commands([("conversation/process", payload)])[0]
+    if not isinstance(result, dict) or not isinstance(result.get("response"), dict):
+        raise RuntimeError("Home Assistant hat keine gültige Sprachantwort geliefert.")
+    return result
+
+
+def resolve_conversation_targets(targets):
+    """Expand Assist's successful targets into the entities present in HA's registry."""
+    catalog = _catalog()
+    permissions = set(_load_permissions()["entity_ids"])
+    matched = {}
+    rows = [item for item in targets if isinstance(item, dict)] if isinstance(targets, list) else []
+    for target in rows:
+        kind, ident = target.get("type"), target.get("id")
+        for item in catalog:
+            include = (
+                kind == "entity" and item["entity_id"] == ident
+                or kind == "device" and item.get("device_id") == ident
+                or kind == "area" and item.get("area_id") == ident
+                or kind == "floor" and item.get("floor_id") == ident
+                or kind == "domain" and item["domain"] == ident
+                or kind == "device_class" and item.get("device_class") == ident
+            )
+            if include and item["entity_id"] in permissions:
+                matched[item["entity_id"]] = item
+    return [{
+        "entity_id": item["entity_id"], "name": item["name"],
+        "device_name": item["device_name"], "area": item["area"],
+        "domain": item["domain"], "state": item["state"],
+    } for item in matched.values()]
 
 
 
@@ -251,14 +385,32 @@ def snapshot():
     allowed = set(permissions["entity_ids"])
     for item in catalog:
         item["allowed"] = item["entity_id"] in allowed
-        # The panel does not need internal HVAC metadata for display.
         item.pop("hvac_modes", None)
+    exposed = _exposure_state(catalog)
+    groups = {}
+    for item in catalog:
+        key = item.get("device_id") or ("entity:" + item["entity_id"])
+        group = groups.setdefault(key, {
+            "device_id": item.get("device_id"), "name": item.get("device_name") or "Weitere Entitäten",
+            "manufacturer": item.get("manufacturer"), "model": item.get("model"),
+            "area": item.get("area"), "area_id": item.get("area_id"),
+            "floor": item.get("floor"), "entities": [], "allowed_count": 0,
+        })
+        group["entities"].append(item)
+        if item["allowed"]:
+            group["allowed_count"] += 1
+        if group["area"] == "Nicht zugeordnet" and item["area"] != "Nicht zugeordnet":
+            group["area"], group["area_id"] = item["area"], item["area_id"]
+    devices = sorted(groups.values(), key=lambda item: (item["area"] or "", item["name"].casefold()))
     return {
         "connected": True,
-        "message": "Direkte Home-Assistant-Verbindung aktiv.",
+        "message": "Home Assistant ist direkt über die Supervisor-API verbunden.",
         "entities": catalog,
+        "devices": devices,
         "allowed_count": len(allowed),
+        "device_count": len(devices),
         "revision": _revision(permissions),
+        "assist_policy": exposed,
     }
 
 def save_permissions(data):
