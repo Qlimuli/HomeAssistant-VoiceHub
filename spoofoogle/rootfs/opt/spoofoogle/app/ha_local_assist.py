@@ -192,7 +192,7 @@ class Router:
                     if code == "no_valid_targets":
                         route = "blocked"
                         answer = speech(response) or "Das angefragte Gerät ist nicht für Voice Hub freigegeben oder nicht eindeutig. Es wurde nichts gesteuert."
-                        _audit(root, question, "blocked", answer, [], route)
+                        _audit(root, question, "blocked", answer, audit_targets, route)
                         return answer
                     if code == "no_intent_match":
                         if _looks_like_device_command(question, root):
