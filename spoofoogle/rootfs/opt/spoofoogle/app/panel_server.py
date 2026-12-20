@@ -373,12 +373,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:return self.reply(400,{'error':str(error)})
             except Exception:return self.reply(500,{'error':'Vorbereitung konnte nicht gestartet werden.'})
         if path=='/api/setup/tls/prepare':
-            try:
-                import os
-                if os.environ.get('ALLOW_LEGACY_TLS_BOOTSTRAP')!='true':
-                    return self.reply(409,{'error':'Automatische TLS-Kompatibilitätsinitialisierung ist aus Sicherheitsgründen deaktiviert. Bitte ein gültiges TLS-Bundle importieren.','code':'legacy_tls_bootstrap_disabled'})
-                from setup_tls import prepare_request,TLSSetupError
-                return self.reply(200,prepare_request(data,self.server.root))
+            return self.reply(409,{'error':'Die automatische TLS-Erstellung ist dauerhaft gesperrt: Der Upstream-Mechanismus verwendet einen kompromittierten privaten CA-Schlüssel.','code':'unsafe_legacy_tls_bootstrap'})
             except TLSSetupError as error:
                 from speaker_setup import ERRORS
                 return self.reply(400,{'error':ERRORS.get(error.code,'Dienstzertifikate konnten nicht vorbereitet werden.'),'code':error.code})
