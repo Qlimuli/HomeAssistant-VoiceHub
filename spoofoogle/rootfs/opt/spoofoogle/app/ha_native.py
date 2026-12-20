@@ -31,7 +31,7 @@ SERVICE_RULES = {
     "climate": {"set_temperature": {"temperature": "number"}, "set_hvac_mode": {"hvac_mode": "hvac_mode"}},
     "media_player": {
         "turn_on": {}, "turn_off": {}, "media_play_pause": {}, "media_play": {},
-        "media_pause": {}, "media_next_track": {}, "media_previous_track": {},
+        "media_pause": {}, "media_stop": {}, "media_next_track": {}, "media_previous_track": {},
         "volume_up": {}, "volume_down": {}, "volume_mute": {"is_volume_muted": "bool"},
     },
     "lock": {"lock": {}, "unlock": {}},
@@ -538,6 +538,78 @@ def call_service(data):
     payload = {"entity_id": entity_id, **clean}
     _request("POST", f"/services/{domain}/{service}", payload)
     return {"ok": True, "entity_id": entity_id, "service": service}
+
+
+def entity_state(entity_id):
+    """Read one live entity state directly from Home Assistant."""
+    if not isinstance(entity_id, str) or not ENTITY_RE.fullmatch(entity_id):
+        raise ValueError("Ungültige Entity-ID.")
+    state = _request("GET", "/states/" + entity_id)
+    if not isinstance(state, dict) or state.get("entity_id") != entity_id:
+        raise ValueError("Das Gerät ist in Home Assistant nicht verfügbar.")
+    return state
+
+
+def music_assistant_call(entity_id, service, service_data):
+    """Allow only the Music Assistant search and play operations on an allowed HA player."""
+    if not isinstance(entity_id, str) or not ENTITY_RE.fullmatch(entity_id):
+        raise ValueError("Ungültige Media-Player-Entität.")
+    if entity_id.split(".", 1)[0] != "media_player":
+        raise ValueError("Music Assistant benötigt eine Media-Player-Entität.")
+    allowed = set(_load_permissions()["entity_ids"])
+    if entity_id not in allowed:
+        raise PermissionError("Dieser Media-Player ist in Voice Hub nicht freigegeben.")
+    policy = verify_voice_assistant_policy()
+    if not policy.get("synchronized"):
+        raise PermissionError("Die Home-Assistant-Assist-Freigaben sind nicht synchron. Die Musiksteuerung bleibt gesperrt.")
+    state = entity_state(entity_id)
+    if state.get("state") in ("unavailable", "unknown"):
+        raise ValueError("Der freigegebene Media-Player ist momentan nicht verfügbar.")
+
+    if service == "search":
+        if not isinstance(service_data, dict) or set(service_data) != {"config_entry_id", "name", "media_type", "limit"}:
+            raise ValueError("Ungültige Music-Assistant-Suchparameter.")
+        entry = service_data["config_entry_id"]
+        name = service_data["name"]
+        media_type = service_data["media_type"]
+        limit = service_data["limit"]
+        if (not isinstance(entry, str) or not 1 <= len(entry) <= 128
+                or not isinstance(name, str) or not 1 <= len(name.strip()) <= 120
+                or any(ord(char) < 32 for char in entry + name)
+                or media_type != ["artist"] or type(limit) is not int or not 1 <= limit <= 10):
+            raise ValueError("Ungültige Music-Assistant-Suchparameter.")
+        result = _websocket_commands([("call_service", {
+            "domain": "music_assistant", "service": "search",
+            "service_data": {
+                "config_entry_id": entry, "name": name.strip(),
+                "media_type": ["artist"], "limit": limit,
+            },
+            "return_response": True,
+        })])[0]
+        if not isinstance(result, dict):
+            raise RuntimeError("Music Assistant lieferte keine gültige Suchantwort.")
+        response = result.get("response")
+        if not isinstance(response, dict):
+            response = result.get("service_response")
+        if not isinstance(response, dict):
+            raise RuntimeError("Music Assistant lieferte keine Künstlerliste.")
+        return {"service_response": response}
+
+    if service == "play_media":
+        if not isinstance(service_data, dict) or set(service_data) != {"media_id", "media_type", "enqueue"}:
+            raise ValueError("Ungültige Music-Assistant-Wiedergabeparameter.")
+        media_id, media_type, enqueue = service_data["media_id"], service_data["media_type"], service_data["enqueue"]
+        if (not isinstance(media_id, str) or not 1 <= len(media_id) <= 512
+                or any(ord(char) < 32 for char in media_id)
+                or media_type != "artist" or enqueue != "play"):
+            raise ValueError("Ungültige Music-Assistant-Wiedergabeparameter.")
+        _request("POST", "/services/music_assistant/play_media", {
+            "entity_id": entity_id, "media_id": media_id,
+            "media_type": media_type, "enqueue": enqueue,
+        })
+        return {"ok": True, "entity_id": entity_id, "service": service}
+
+    raise ValueError("Dieser Music-Assistant-Dienst ist nicht freigegeben.")
 
 def status():
     try:
