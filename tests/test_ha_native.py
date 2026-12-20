@@ -41,6 +41,18 @@ class NativeHomeAssistantTests(unittest.TestCase):
                 })
             request.assert_not_called()
 
+    def test_allowed_entity_is_blocked_when_assist_policy_is_not_synchronized(self):
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["light.kueche"]}), \
+             patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": False}), \
+             patch.object(ha_native, "_request") as request:
+            with self.assertRaises(PermissionError):
+                ha_native.call_service({
+                    "entity_id": "light.kueche",
+                    "service": "turn_on",
+                    "service_data": {},
+                })
+            request.assert_not_called()
+
     def test_allowed_entity_is_checked_against_live_state_and_dispatched(self):
         with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["light.kueche"]}), \
              patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": True}), \
