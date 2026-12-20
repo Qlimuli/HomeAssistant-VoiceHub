@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Spoofoogle · Home Assistant Gerätefreigaben</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#101916;color:#edf5f0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#19372e,#101916 55%);min-height:100vh}.wrap{max-width:1080px;margin:auto;padding:28px 20px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.top a{color:#9fe0c0;text-decoration:none}.eyebrow{font-size:.75rem;letter-spacing:.14em;color:#9fe0c0;font-weight:700}.panel{background:#17231f;border:1px solid #2d4038;border-radius:18px;padding:22px;margin-top:20px;box-shadow:0 12px 40px #0003}h1{font-size:clamp(1.7rem,5vw,2.6rem);line-height:1.12;margin:.4rem 0}h2{font-size:1.15rem;margin:0 0 8px}.muted{color:#aabbb2}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;background:#2c453a;color:#effff5}button.primary{background:#70d3a0;color:#092116}button:disabled{opacity:.5;cursor:wait}.status{padding:12px 14px;border-radius:10px;background:#1f3029;margin-top:12px}.status.error{background:#482a2a;color:#ffd9d9}.toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}.toolbar input{min-width:220px;flex:1;background:#0f1915;border:1px solid #3c5147;color:#fff;padding:11px;border-radius:9px}.group{margin:18px 0}.group h3{font-size:.95rem;color:#9fe0c0;border-bottom:1px solid #34463e;padding-bottom:7px}.entity{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid #2b3a33}.entity:last-child{border:0}.entity input{width:19px;height:19px;accent-color:#70d3a0;flex:0 0 auto}.entity-main{min-width:0;flex:1}.entity-name{font-weight:650;overflow-wrap:anywhere}.entity-id{font-size:.78rem;color:#9aaea3;overflow-wrap:anywhere}.entity-state{font-size:.8rem;color:#aabbb2;white-space:nowrap}.count{color:#9fe0c0;font-weight:700}.foot{font-size:.82rem;color:#aabbb2;margin-top:15px}.empty{padding:30px;text-align:center;color:#aabbb2}@media(max-width:540px){.wrap{padding:18px 12px 40px}.panel{padding:16px}.entity-state{display:none}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><a href="/">← Zurück zu Spoofoogle</a><span class="eyebrow">LOKALE HOME-ASSISTANT-INTEGRATION</span></div>
+<section class="panel">
+<span class="eyebrow">ZUGRIFFSKONTROLLE</span><h1>Gerätefreigaben</h1>
+<p class="muted">Nur hier aktivierte Entitäten dürfen über Spoofoogle gesteuert werden. Die Prüfung erfolgt serverseitig bei jedem einzelnen Dienstaufruf. Neue Home-Assistant-Geräte sind standardmäßig gesperrt.</p>
+<div id="status" class="status">Verbindung wird geprüft …</div>
+<div class="actions"><button id="refresh">Geräte neu laden</button><button id="all">Alle anzeigen</button><button id="none">Alle abwählen</button><button id="save" class="primary">Freigaben speichern</button></div>
+</section>
+<section class="panel">
+<div class="toolbar"><div><h2>Home-Assistant-Entitäten</h2><div class="muted"><span id="selected" class="count">0</span> freigegeben</div></div><input id="filter" type="search" placeholder="Gerät, Raum oder Entity-ID suchen …" aria-label="Geräte filtern"></div>
+<div id="entities"><div class="empty">Lade Geräte …</div></div>
+<p class="foot">Hinweis: Die Freigabe gilt pro Entität, nicht pauschal pro Raum. Das verhindert, dass neue oder unerwartete Geräte automatisch Zugriff erhalten.</p>
+</section>
+</main><script src="/ha-native.js" defer></script></body></html>
