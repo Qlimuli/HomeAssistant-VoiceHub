@@ -46,7 +46,12 @@ class PanelServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     server_version='SpoofooglePanel/0.6'
     def log_message(self,*args):pass
+    def ingress_request(self):
+        value=self.headers.get('X-Ingress-Path','')
+        return value.startswith('/api/hassio_ingress/') and len(value)<256
+
     def allowed(self):
+        if self.ingress_request():return True
         try:
             from network_environment import panel_access
             host=urlsplit('http://'+self.headers.get('Host','')).hostname
@@ -58,6 +63,7 @@ class Handler(BaseHTTPRequestHandler):
             return cookies['mini_session'].value if 'mini_session' in cookies else ''
         except http.cookies.CookieError:return ''
     def authenticated(self):
+        if self.ingress_request():return True
         with self.server.session_lock:return self.server.sessions.get(self.cookie(),0)>time.monotonic()
     def reply(self,status,data,content_type='application/json; charset=utf-8',cookie=None):
         payload=json.dumps(data,ensure_ascii=False).encode() if isinstance(data,(dict,list)) else data
@@ -83,7 +89,8 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     from voice_commands import load
                     from ha_native import snapshot
-                    return self.reply(200,{'commands':load(self.server.root),'entities':snapshot()['entities']})
+                    from voice_watchdog import snapshot as watchdog_snapshot
+                    return self.reply(200,{'commands':load(self.server.root),'entities':snapshot()['entities'],'watchdog':watchdog_snapshot()})
                 except Exception:return self.reply(503,{'error':'Direktbefehle oder Home-Assistant-Geräte konnten nicht geladen werden.'})
             if path=='/api/ha-native':
                 try:
@@ -409,6 +416,8 @@ def main():
         auth.parent.mkdir(parents=True,exist_ok=True);atomic_json(auth,password_record(password));auth.chmod(0o600)
         print('Hasło panelu zapisane.');return
     if not auth.is_file():raise SystemExit('Najpierw ustaw hasło: python app/panel_server.py --set-password')
+    from voice_watchdog import start as start_watchdog
+    start_watchdog(ROOT)
     server=PanelServer((args.host,args.port))
     signal.signal(signal.SIGTERM,lambda *_:threading.Thread(target=server.shutdown,daemon=True).start())
     try:server.serve_forever()
