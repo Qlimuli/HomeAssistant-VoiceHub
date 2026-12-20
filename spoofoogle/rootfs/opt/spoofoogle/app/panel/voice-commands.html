@@ -1,10 +1,30 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Voice Hub · Direktbefehle</title>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><title>Voice Hub · Sprachbefehle</title>
 <style>
-:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#101916;color:#edf5f0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#19372e,#101916 55%);min-height:100vh}.wrap{max-width:1050px;margin:auto;padding:26px 18px 60px}.panel{background:#17231f;border:1px solid #2d4038;border-radius:16px;padding:20px;margin-top:18px}.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.top a{color:#9fe0c0;text-decoration:none}.muted{color:#aabbb2}h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:.4rem 0}h2{font-size:1.1rem;margin:0 0 8px}.command{display:grid;grid-template-columns:1.2fr 1.4fr 1fr auto;gap:9px;align-items:end;border-bottom:1px solid #304239;padding:12px 0}.field label{display:block;font-size:.78rem;color:#aabbb2;margin-bottom:4px}input,select{width:100%;min-width:0;background:#0f1915;border:1px solid #40554a;color:#fff;padding:10px;border-radius:8px}button{border:0;border-radius:9px;padding:10px 14px;font-weight:700;cursor:pointer;background:#2c453a;color:#effff5}button.primary{background:#70d3a0;color:#092116}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}.status{background:#1f3029;padding:12px;border-radius:9px;margin-top:12px}.status.error{background:#482a2a;color:#ffd9d9}.warning{border-left:3px solid #d5aa55;padding:10px 12px;background:#28271f;color:#e9dfc5;margin-top:14px}.empty{padding:18px;color:#aabbb2}@media(max-width:720px){.command{grid-template-columns:1fr 1fr}.command .phrase{grid-column:1/-1}.command .remove{grid-column:2;justify-self:end}}
-</style></head><body><main class="wrap"><div class="top"><a href="/">← Zurück zum Dashboard</a><span class="muted">HOME ASSISTANT VOICE HUB</span></div>
-<section class="panel"><h1>Direktbefehle</h1><p class="muted">Lege feste Sprachsätze an, die direkt und ohne ein zusätzliches Spoofoogle-Aktivierungswort ausgeführt werden, sobald Spoofoogle eine Spracheingabe erhalten hat. Jeder Befehl muss auf eine bereits freigegebene Home-Assistant-Entität zeigen.</p>
-<div class="warning"><b>Wichtig:</b> Das ersetzt nicht „Hey Google“. Google Home übergibt Sprache erst nach seinem eigenen Aktivierungswort. Ein eigenes Wake-Word ist mit dem normalen Google-Home-Mikrofonstream nicht verfügbar.</div>
-<div id="status" class="status">Lade Konfiguration …</div><div id="rows"></div><div class="actions"><button id="add">+ Befehl hinzufügen</button><button id="save" class="primary">Speichern</button></div></section>
-<section class="panel"><h2>Raum- und Aktivierungsoptionen</h2><p class="muted">Die Befehle werden aktuell exakt anhand des erkannten Sprachsatzes zugeordnet. Eine automatische Raumauflösung anhand des Google-Home-Lautsprechers wird erst aktiviert, wenn die zugrunde liegende Audioanfrage eine eindeutige Lautsprecher-ID liefert. Bis dahin bitte pro Befehl eine konkrete Entität wählen.</p><p class="muted">Ein benutzerdefiniertes Wake-Word (z. B. „Computer“) benötigt eine lokale Wake-Word-Engine und einen kontinuierlichen Mikrofon-/Audio-Stream. Dieser wird von Google Home nicht an das Add-on bereitgestellt.</p></section>
-</main><script src="/voice-commands.js" defer></script></body></html>
+:root{color-scheme:light dark;font:14px/1.5 var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif);color:var(--primary-text-color,#e1e1e1);background:var(--primary-background-color,#111)}
+*{box-sizing:border-box}body{margin:0;background:var(--primary-background-color,#111);color:var(--primary-text-color,#e1e1e1)}
+main{max-width:1100px;margin:auto;padding:24px 18px 56px}.head{display:flex;align-items:center;gap:14px;margin-bottom:22px}.mark{width:44px;height:44px;border-radius:14px;background:var(--primary-color,#03a9f4);display:grid;place-items:center;color:white;font-size:23px}
+h1{font-size:24px;font-weight:500;margin:0}h2{font-size:17px;font-weight:500;margin:0 0 8px}.sub{color:var(--secondary-text-color,#9e9e9e);margin:3px 0 0}
+.card{background:var(--card-background-color,var(--ha-card-background,#1c1c1c));border:1px solid var(--divider-color,#444);border-radius:12px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field label{display:block;color:var(--secondary-text-color,#aaa);font-size:12px;margin:0 0 5px}
+input,select{width:100%;min-width:0;padding:10px 11px;border:1px solid var(--input-idle-line-color,#666);border-radius:8px;background:var(--input-fill-color,#252525);color:var(--primary-text-color,white);font:inherit}
+button{border:0;border-radius:8px;padding:10px 16px;background:var(--primary-color,#03a9f4);color:white;font:inherit;font-weight:500;cursor:pointer}button.secondary{background:var(--secondary-background-color,#333);color:var(--primary-text-color)}button:disabled{opacity:.5;cursor:default}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.command{padding:14px 0;border-bottom:1px solid var(--divider-color,#444)}.command:last-child{border-bottom:0}
+.command-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.toggle{display:flex;align-items:center;gap:8px}.toggle input{width:auto}
+.status{padding:12px 14px;border-radius:9px;background:var(--secondary-background-color,#292929);margin:12px 0}.ok{border-left:4px solid var(--success-color,#4caf50)}.bad{border-left:4px solid var(--error-color,#f44336)}
+.muted{color:var(--secondary-text-color,#aaa)}.note{padding:12px 14px;border-left:3px solid var(--warning-color,#ffb300);background:var(--secondary-background-color,#292929);border-radius:4px}
+@media(max-width:720px){main{padding:16px 12px 40px}.grid{grid-template-columns:1fr}.card{padding:14px}}
+</style></head>
+<body><main>
+<header class="head"><div class="mark">♫</div><div><h1>Voice Hub</h1><p class="sub">Direkte Sprachbefehle · Home Assistant</p></div></header>
+<section class="card"><h2>Systemstatus</h2><div id="watchdog" class="status">Watchdog wird abgefragt …</div><p class="muted" id="status" role="status">Lade Geräte und Befehle …</p></section>
+<section class="card"><h2>Direktbefehle</h2><p class="muted">Ein exakter erkannter Satz löst die zugeordnete Aktion unmittelbar aus. Es ist kein zusätzliches Spoofoogle-Aktivierungswort nötig. Die ausgewählte Entität muss in den HA-Gerätefreigaben erlaubt sein.</p>
+<div id="rows"></div><div class="actions"><button id="add" class="secondary" type="button">＋ Befehl hinzufügen</button><button id="save" type="button">Speichern</button></div></section>
+<section class="card"><h2>Aktivierung und Räume</h2>
+<p class="note"><b>Google-Wake-Word:</b> „Hey Google“ bleibt bei Google-Home-/Nest-Lautsprechern erforderlich. Google stellt diesem Add-on keinen kontinuierlichen Mikrofonstream zur Verfügung. Ein eigenes Wake-Word ist daher über diese Audioquelle nicht implementierbar.</p>
+<p class="muted">Raumbezogene Befehle benötigen die Identität des auslösenden Lautsprechers im erkannten Sprachereignis. Diese Information wird vom derzeit verwendeten Spoofoogle-Audiopfad nicht zuverlässig bis zur Befehlsausführung übertragen. Die Auswahl eines HA-Raums in der Gerätezuordnung wäre deshalb aktuell nur eine feste Zuordnung und keine echte automatische Lautsprecher-Raumerkennung. Diese Funktion wird nicht als aktiv dargestellt.</p>
+</section>
+</main><script src="voice-commands.js" defer></script></body></html>
