@@ -7,7 +7,7 @@ _lock = threading.RLock()
 _state = {
     "running": False, "healthy": False, "ha_connected": False,
     "config_valid": False, "checked_at": None, "last_success_at": None,
-    "consecutive_failures": 0, "message": "Watchdog startet noch nicht.",
+    "consecutive_failures": 0, "last_command_at": None, "last_command_ok": None, "command_failures": 0, "message": "Watchdog startet noch nicht.",
 }
 _started = False
 
@@ -64,3 +64,11 @@ def snapshot():
     if result["checked_at"] and int(time.time()) - result["checked_at"] > 90:
         result.update(healthy=False, message="Watchdog-Prüfung ist überfällig.")
     return result
+
+def record_execution(ok, message=""):
+    with _lock:
+        _state["last_command_at"] = int(time.time())
+        _state["last_command_ok"] = bool(ok)
+        if not ok:
+            _state["command_failures"] += 1
+        _state["last_command_message"] = str(message)[:160]
