@@ -570,6 +570,18 @@ def entity_state(entity_id):
     return state
 
 
+def authorized_entity_state(entity_id):
+    """Read an entity only after its Voice Hub permission and HA policy are verified."""
+    if not isinstance(entity_id, str) or not ENTITY_RE.fullmatch(entity_id):
+        raise ValueError("Ungültige Entity-ID.")
+    if entity_id not in set(_load_permissions()["entity_ids"]):
+        raise PermissionError("Dieses Gerät ist in Voice Hub nicht freigegeben.")
+    policy = verify_voice_assistant_policy()
+    if not policy.get("synchronized"):
+        raise PermissionError("Die Home-Assistant-Assist-Freigaben sind nicht synchron.")
+    return entity_state(entity_id)
+
+
 def music_assistant_call(entity_id, service, service_data):
     """Allow only the Music Assistant search and play operations on an allowed HA player."""
     if not isinstance(entity_id, str) or not ENTITY_RE.fullmatch(entity_id):
