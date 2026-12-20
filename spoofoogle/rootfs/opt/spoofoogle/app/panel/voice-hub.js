@@ -5,9 +5,9 @@ const $$=selector=>Array.from(document.querySelectorAll(selector));
 const basePath=(()=>{const p=location.pathname;return p.endsWith("/")?p:p+"/"})();
 const services={
  light:["turn_on","turn_off","toggle"],switch:["turn_on","turn_off","toggle"],
- input_boolean:["turn_on","turn_off","toggle"],fan:["turn_on","turn_off","toggle","set_percentage"],
- cover:["open_cover","close_cover","stop_cover","set_cover_position"],
- climate:["set_temperature","set_hvac_mode"],media_player:["turn_on","turn_off","media_play","media_pause","media_play_pause","volume_up","volume_down","media_next_track","media_previous_track","volume_mute"],
+ input_boolean:["turn_on","turn_off","toggle"],fan:["turn_on","turn_off","toggle"],
+ cover:["open_cover","close_cover","stop_cover"],
+media_player:["turn_on","turn_off","media_play","media_pause","media_play_pause","volume_up","volume_down","media_next_track","media_previous_track","volume_mute"],
  vacuum:["start","stop","pause","return_to_base"],lock:["lock","unlock"]
 };
 let model=null,selected=new Set(),commands=[],busy=false,dirty=false,roomContext=null,toastTimer=null;
