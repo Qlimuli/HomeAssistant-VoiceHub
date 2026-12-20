@@ -117,12 +117,24 @@ class NativeHomeAssistantTests(unittest.TestCase):
         self.assertEqual(request.call_args.args[1], "/services/music_assistant/play_media")
 
     def test_music_assistant_rejects_unexpected_or_unsafe_services(self):
-        with self.assertRaises(ValueError):
-            ha_native.music_assistant_call("media_player.wohnzimmer", "turn_on", {})
-        with self.assertRaises(ValueError):
-            ha_native.music_assistant_call("media_player.wohnzimmer", "play_media", {
-                "media_id": "artist://daft-punk", "media_type": "playlist", "enqueue": "play",
-            })
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["media_player.wohnzimmer"]}), \
+             patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": True}), \
+             patch.object(ha_native, "entity_state", return_value={"entity_id": "media_player.wohnzimmer", "state": "idle"}):
+            with self.assertRaises(ValueError):
+                ha_native.music_assistant_call("media_player.wohnzimmer", "turn_on", {})
+            with self.assertRaises(ValueError):
+                ha_native.music_assistant_call("media_player.wohnzimmer", "play_media", {
+                    "media_id": "artist://daft-punk", "media_type": "playlist", "enqueue": "play",
+                })
+
+
+    def test_voice_permission_domains_exclude_indirect_action_entities(self):
+        self.assertTrue(ha_native.voice_entity_supported("light.kueche"))
+        self.assertTrue(ha_native.voice_entity_supported("sensor.temperatur"))
+        self.assertFalse(ha_native.voice_entity_supported("script.gute_nacht"))
+        self.assertFalse(ha_native.voice_entity_supported("scene.abend"))
+        self.assertFalse(ha_native.voice_entity_supported("automation.nacht"))
+        self.assertFalse(ha_native.voice_entity_supported("button.reboot"))
 
 
 if __name__ == "__main__":
