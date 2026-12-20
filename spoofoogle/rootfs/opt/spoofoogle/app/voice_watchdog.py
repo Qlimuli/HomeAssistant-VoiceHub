@@ -11,7 +11,7 @@ from pathlib import Path
 _lock = threading.RLock()
 _state = {
     "running": False, "healthy": False, "ha_connected": False,
-    "config_valid": False, "assist_policy_sync": False, "speaker_manager_ready": False,
+    "config_valid": False, "assist_policy_sync": False, "speaker_manager_ready": False, "tls_setup_ready": False,
     "google_cloud_exposed_count": None, "checked_at": None,
     "last_success_at": None, "consecutive_failures": 0,
     "last_command_at": None, "last_command_ok": None,
@@ -34,6 +34,15 @@ def _check(root):
         manager_ok = bool(manager_ready(root))
     except Exception:
         manager_ok = False
+    try:
+        from setup_tls import audit as audit_tls
+        tls = audit_tls(root)
+        tls_ok = bool(tls.get("ready"))
+        tls_code = tls.get("code", "")
+    except Exception as error:
+        tls_ok = False
+        tls_code = type(error).__name__
+    manager_ok = manager_ok and tls_ok
     policy = {"synchronized": False, "google_cloud_exposed_count": None}
     policy_error = None
 
@@ -54,8 +63,10 @@ def _check(root):
     now = int(time.time())
     if not connected:
         message = "Home Assistant ist nicht erreichbar."
+    elif not tls_ok:
+        message = "Lautsprecher deaktiviert: TLS-Zertifikatsbundle fehlt oder ist ungültig (" + str(tls_code or "TLS-Prüfung") + "). Bitte unter Einrichtung → TLS ein gültiges Bundle bereitstellen."
     elif not manager_ok:
-        message = "Der Google-Home-Gerätemanager läuft nicht oder sein Heartbeat ist veraltet."
+        message = "Die Lautsprecherverwaltung läuft nicht oder ihr Heartbeat ist veraltet."
     elif not valid:
         message = "Direktbefehls-Konfiguration ist fehlerhaft."
     elif policy_error:
@@ -71,6 +82,7 @@ def _check(root):
             "running": True,
             "healthy": failures == 0,
             "speaker_manager_ready": manager_ok,
+            "tls_setup_ready": tls_ok,
             "ha_connected": connected,
             "config_valid": valid,
             "assist_policy_sync": bool(policy.get("synchronized")),
@@ -82,9 +94,9 @@ def _check(root):
             "policy_error": policy_error,
         })
     if failures:
-        print("[voice-watchdog] WARNING:", message)
+        print("[Sprachwächter] WARNUNG:", message)
     elif previous:
-        print("[voice-watchdog] OK: HA-Assist-Policy und Home Assistant wiederhergestellt.")
+        print("[Sprachwächter] OK: Home Assistant und Assist-Freigaben wiederhergestellt.")
 
 
 def start(root, interval=30):
@@ -105,7 +117,7 @@ def start(root, interval=30):
                     _state["consecutive_failures"] += 1
                     _state["checked_at"] = int(time.time())
                     _state["message"] = "Watchdog-Prüfung fehlgeschlagen: " + type(error).__name__
-                print("[voice-watchdog] ERROR:", type(error).__name__)
+                print("[Sprachwächter] FEHLER:", type(error).__name__)
             time.sleep(max(10, int(interval)))
 
     threading.Thread(target=worker, name="voice-watchdog", daemon=True).start()
