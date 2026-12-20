@@ -228,11 +228,41 @@ cd /opt/spoofoogle/app
 echo "[spoofoogle] device_manager in background"
 ../.venv/bin/python -u -B device_manager.py 2>&1 | sed -u 's/^/[device_manager] /' &
 
-echo "[spoofoogle] panel listening on 0.0.0.0:8088"
-echo "[spoofoogle] browse http://<home-assistant-ip>:8088"
-if [[ ${PASSWORD_GENERATED} -eq 1 ]]; then
-  echo "[spoofoogle] dashboard password (generated, set panel_password in the add-on options to change it): ${PANEL_PASSWORD}"
-else
-  echo "[spoofoogle] dashboard password: taken from the panel_password option"
+# Host-network add-ons must use the dynamic port allocated for Ingress.
+# The port is provided by the Supervisor's own add-on info endpoint.
+echo "[spoofoogle] retrieving Supervisor-assigned ingress port"
+INGRESS_PORT=$(.venv/bin/python - <<'PY'
+import json
+import os
+import sys
+import urllib.request
+
+token = os.environ.get("SUPERVISOR_TOKEN", "").strip()
+if not token:
+    print("SUPERVISOR_TOKEN is missing", file=sys.stderr)
+    raise SystemExit(2)
+request = urllib.request.Request(
+    "http://supervisor/addons/self/info",
+    headers={"Authorization": "Bearer " + token},
+)
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+try:
+    with opener.open(request, timeout=8) as response:
+        payload = json.loads(response.read(1_000_000).decode("utf-8"))
+    data = payload.get("data", payload)
+    port = data.get("ingress_port")
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError("Supervisor returned no valid ingress_port")
+    print(port)
+except Exception as error:
+    print("Cannot resolve Ingress port:", type(error).__name__, file=sys.stderr)
+    raise SystemExit(2)
+PY
+)
+if [[ ! "${INGRESS_PORT}" =~ ^[0-9]{1,5}$ ]] || (( INGRESS_PORT < 1 || INGRESS_PORT > 65535 )); then
+  echo "[spoofoogle] FATAL: Supervisor did not provide a valid Ingress port; refusing to expose a fallback LAN port"
+  exit 1
 fi
-exec ../.venv/bin/python -u -B panel_server.py --host 0.0.0.0 --port 8088
+
+echo "[spoofoogle] Voice Hub Ingress listening on 0.0.0.0:${INGRESS_PORT}"
+exec ../.venv/bin/python -u -B panel_server.py --host 0.0.0.0 --port "${INGRESS_PORT}"
