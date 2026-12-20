@@ -18,7 +18,8 @@ SUPPORTED = {
 }
 
 def _path(root):
-    return Path(root).parent / "runtime" / "voice_commands.json"
+    from ha_native import _data_dir
+    return _data_dir() / "voice_commands.json"
 
 def _norm(value):
     value = unicodedata.normalize("NFKD", str(value).casefold())
