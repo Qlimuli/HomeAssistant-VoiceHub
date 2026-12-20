@@ -11,7 +11,7 @@ from pathlib import Path
 _lock = threading.RLock()
 _state = {
     "running": False, "healthy": False, "ha_connected": False,
-    "config_valid": False, "assist_policy_sync": False,
+    "config_valid": False, "assist_policy_sync": False, "speaker_manager_ready": False,
     "google_cloud_exposed_count": None, "checked_at": None,
     "last_success_at": None, "consecutive_failures": 0,
     "last_command_at": None, "last_command_ok": None,
@@ -29,6 +29,11 @@ def _check(root):
     connected = bool(ha.get("connected"))
     commands = load(root)
     valid = isinstance(commands, list)
+    try:
+        from device_onboarding import manager_ready
+        manager_ok = bool(manager_ready(root))
+    except Exception:
+        manager_ok = False
     policy = {"synchronized": False, "google_cloud_exposed_count": None}
     policy_error = None
 
@@ -44,10 +49,13 @@ def _check(root):
             policy_error = type(error).__name__
 
     policy_ok = connected and valid and bool(policy.get("synchronized"))
-    failures = 0 if policy_ok else 1
+    healthy = policy_ok and manager_ok
+    failures = 0 if healthy else 1
     now = int(time.time())
     if not connected:
         message = "Home Assistant ist nicht erreichbar."
+    elif not manager_ok:
+        message = "Der Google-Home-Gerätemanager läuft nicht oder sein Heartbeat ist veraltet."
     elif not valid:
         message = "Direktbefehls-Konfiguration ist fehlerhaft."
     elif policy_error:
@@ -55,13 +63,14 @@ def _check(root):
     elif not policy.get("synchronized"):
         message = "Die HA-Assist-Freigaben stimmen nicht mit der Voice-Hub-Gerätefreigabe überein."
     else:
-        message = "Home Assistant verbunden · Assist-Freigaben synchron · Google-Cloud-Freigabe deaktiviert."
+        message = "Home Assistant verbunden · Assist-Freigaben synchron · Google-Home-Gerätemanager aktiv · Google-Cloud-Freigabe deaktiviert."
 
     with _lock:
         previous = _state["consecutive_failures"]
         _state.update({
             "running": True,
             "healthy": failures == 0,
+            "speaker_manager_ready": manager_ok,
             "ha_connected": connected,
             "config_valid": valid,
             "assist_policy_sync": bool(policy.get("synchronized")),
