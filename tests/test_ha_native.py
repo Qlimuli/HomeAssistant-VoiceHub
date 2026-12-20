@@ -81,5 +81,49 @@ class NativeHomeAssistantTests(unittest.TestCase):
         self.assertIsNone(ha_native_voice._parse("Schalte das Licht"))
 
 
+    def test_music_assistant_search_requires_allowlisted_media_player(self):
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["media_player.wohnzimmer"]}), \
+             patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": True}), \
+             patch.object(ha_native, "entity_state", return_value={"entity_id": "media_player.wohnzimmer", "state": "idle"}), \
+             patch.object(ha_native, "_websocket_commands", return_value=[{
+                 "response": {"artists": [{"name": "Daft Punk", "uri": "artist://daft-punk"}]}
+             }]) as websocket:
+            result = ha_native.music_assistant_call("media_player.wohnzimmer", "search", {
+                "config_entry_id": "music-entry", "name": "Daft Punk",
+                "media_type": ["artist"], "limit": 5,
+            })
+        self.assertEqual(result["service_response"]["artists"][0]["name"], "Daft Punk")
+        self.assertEqual(websocket.call_args.args[0][0][0], "call_service")
+
+    def test_music_assistant_search_is_blocked_for_unapproved_player(self):
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": []}), \
+             patch.object(ha_native, "_websocket_commands") as websocket:
+            with self.assertRaises(PermissionError):
+                ha_native.music_assistant_call("media_player.wohnzimmer", "search", {
+                    "config_entry_id": "music-entry", "name": "Daft Punk",
+                    "media_type": ["artist"], "limit": 5,
+                })
+            websocket.assert_not_called()
+
+    def test_music_assistant_playback_uses_native_ha_service_after_allowlist_check(self):
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["media_player.wohnzimmer"]}), \
+             patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": True}), \
+             patch.object(ha_native, "entity_state", return_value={"entity_id": "media_player.wohnzimmer", "state": "idle"}), \
+             patch.object(ha_native, "_request", return_value=None) as request:
+            result = ha_native.music_assistant_call("media_player.wohnzimmer", "play_media", {
+                "media_id": "artist://daft-punk", "media_type": "artist", "enqueue": "play",
+            })
+        self.assertTrue(result["ok"])
+        self.assertEqual(request.call_args.args[1], "/services/music_assistant/play_media")
+
+    def test_music_assistant_rejects_unexpected_or_unsafe_services(self):
+        with self.assertRaises(ValueError):
+            ha_native.music_assistant_call("media_player.wohnzimmer", "turn_on", {})
+        with self.assertRaises(ValueError):
+            ha_native.music_assistant_call("media_player.wohnzimmer", "play_media", {
+                "media_id": "artist://daft-punk", "media_type": "playlist", "enqueue": "play",
+            })
+
+
 if __name__ == "__main__":
     unittest.main()
