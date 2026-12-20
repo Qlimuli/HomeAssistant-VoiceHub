@@ -200,5 +200,28 @@ class VoiceHubSecurityTests(unittest.TestCase):
         self.assertEqual(result["key"], "primary")
 
 
+    def test_speaker_binding_preserves_upstream_setup_import_contract(self):
+        import ast
+        binding_tree = ast.parse((APP / "speaker_ha_binding.py").read_text(encoding="utf-8"))
+        setup_tree = ast.parse((APP / "speaker_setup.py").read_text(encoding="utf-8"))
+        exported = any(
+            isinstance(node, (ast.Assign, ast.AnnAssign))
+            and any(
+                isinstance(target, ast.Name) and target.id == "BINDING_MESSAGES"
+                for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+            )
+            for node in binding_tree.body
+        )
+        imported = any(
+            isinstance(node, ast.ImportFrom)
+            and node.module == "speaker_ha_binding"
+            and any(alias.name == "BINDING_MESSAGES" for alias in node.names)
+            for node in setup_tree.body
+        )
+        self.assertTrue(exported, "speaker_ha_binding must export BINDING_MESSAGES")
+        self.assertTrue(imported, "speaker_setup depends on BINDING_MESSAGES")
+
+
+
 if __name__ == "__main__":
     unittest.main()
