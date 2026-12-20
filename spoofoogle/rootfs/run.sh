@@ -230,7 +230,7 @@ echo "[spoofoogle] device_manager in background"
 # Host-network add-ons must use the dynamic port allocated for Ingress.
 # The port is provided by the Supervisor's own add-on info endpoint.
 echo "[spoofoogle] retrieving Supervisor-assigned ingress port"
-INGRESS_PORT=$(.venv/bin/python - <<'PY'
+INGRESS_PORT=$(/opt/spoofoogle/.venv/bin/python - <<'PY'
 import json
 import os
 import sys
