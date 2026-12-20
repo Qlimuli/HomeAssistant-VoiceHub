@@ -3,6 +3,18 @@ import logging
 from pathlib import Path
 from panel_data import read_json, atomic_json
 
+# Kept for the upstream speaker_setup module, which merges these messages into
+# its setup error catalogue. This add-on replaces the binding implementation
+# but must preserve the public module contract.
+BINDING_MESSAGES = {
+    "ha_cast_missing": "Nie znaleziono tego głośnika w HA. Dodaj integrację Google Cast w Home Assistant i upewnij się, że wykryła to urządzenie.",
+    "ha_cast_ambiguous": "Więcej niż jedno urządzenie Google Cast w HA ma ten UUID. Sprawdź integrację Google Cast.",
+    "ha_cast_entity_missing": "Nie potwierdzono jednoznacznej encji głośnika w HA. Sprawdź integrację Google Cast.",
+    "ha_area_missing": "Najpierw przypisz ten głośnik do pokoju w Home Assistant.",
+    "ha_area_name_missing": "Nie odczytano nazwy pokoju w HA. Odśwież jego przypisanie.",
+    "ha_cast_catalog_incomplete": "Lista urządzeń Google Cast w HA jest niepełna. Sprawdź połączenie z Home Assistant.",
+}
+
 def bind(profile, root, client=None):
     from ha_native import speaker_binding
     binding = speaker_binding(profile["id"])
