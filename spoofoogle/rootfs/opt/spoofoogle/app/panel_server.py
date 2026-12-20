@@ -145,6 +145,49 @@ class Handler(BaseHTTPRequestHandler):
                         'speakers':[],'speaker_error':type(error).__name__,
                         'device_manager_ready':False,'speaker_scan_at':None,'voice_stats':{},
                     })
+            if path=='/api/diagnostics/logs':
+                try:
+                    import os
+                    from pathlib import Path
+                    project=self.server.root.parent
+                    data_dir=Path(os.environ.get('SPOOFOOGLE_DATA_DIR','/data/spoofoogle'))
+                    log_dir=project/'logs'
+                    candidates=[
+                        ('Sprachverlauf',data_dir/'voice_history.jsonl'),
+                        ('Native Sprachtransport',log_dir/'native_turns.jsonl'),
+                        ('Spracherkennung-Diagnose',log_dir/'stt_diagnostic_turns.jsonl'),
+                    ]
+                    candidates.extend(('Lautsprechertransport '+p.stem.removeprefix('device_transport_'),
+                                       p) for p in sorted(log_dir.glob('device_transport_*.log')))
+                    files=[]
+                    for label,file in candidates:
+                        exists=file.is_file()
+                        item={'name':label,'available':exists,'bytes':0,'updated_at':None,'entries':0}
+                        if exists:
+                            stat=file.stat()
+                            item.update(bytes=stat.st_size,updated_at=stat.st_mtime)
+                            # Bounded tail read: diagnostics never loads an unbounded log into memory.
+                            with file.open('rb') as source:
+                                source.seek(max(0,stat.st_size-65536))
+                                tail=source.read()
+                            item['entries']=sum(1 for line in tail.splitlines() if line.strip())
+                        files.append(item)
+                    manager=project/'runtime/device_manager.json'
+                    manager_state={}
+                    if manager.is_file():
+                        try: manager_state=json.loads(manager.read_text(encoding='utf-8'))
+                        except (OSError,ValueError): manager_state={}
+                    updated=manager_state.get('updated')
+                    manager_ok=manager_state.get('running') is True and isinstance(updated,(int,float)) and time.time()-updated<10
+                    return self.reply(200,{
+                        'checked_at':time.time(),
+                        'log_directory_available':log_dir.is_dir(),
+                        'files':files,
+                        'device_manager':{'running':manager_ok,'last_heartbeat':updated,
+                                          'active_workers':len(manager_state.get('active_keys',[])) if isinstance(manager_state.get('active_keys',[]),list) else 0},
+                    })
+                except Exception as error:
+                    return self.reply(503,{'error':'Protokollprüfung fehlgeschlagen: '+type(error).__name__})
             if path=='/api/voice-history':
                 try:
                     from voice_audit import recent as recent_history
