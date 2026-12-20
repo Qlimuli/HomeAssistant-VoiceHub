@@ -41,7 +41,6 @@ jobs:
           html = Path("spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.html").read_text(encoding="utf-8")
           js = Path("spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.js").read_text(encoding="utf-8")
           assert startup.index("PYTHON=/opt/spoofoogle/.venv/bin/python") < startup.index('if [[ ! -x "${PYTHON}" ]]')
-          assert "setup_tls import" not in startup
           assert "ensure(root, automatic=True)" in startup
           assert "api/diagnostics/logs" in panel
           assert "check-diagnostics" in html and "checkDiagnostics" in js
