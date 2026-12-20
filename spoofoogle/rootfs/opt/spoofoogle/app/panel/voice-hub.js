@@ -145,7 +145,7 @@ function renderDevices(){
    shown++;
    const row=text("label","entity-row");
    const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(entity.entity_id);check.disabled=entity.permission_supported===false;check.setAttribute("aria-label",entity.name);if(check.disabled)check.title="Aus Sicherheitsgründen gesperrter Entitätstyp";
-   check.addEventListener("change",()=>{check.checked?selected.add(entity.entity_id):selected.delete(entity.entity_id);markDirty();head.lastChild.textContent=selected.size>=0?countSelected(allEntities):""});
+   check.addEventListener("change",()=>{check.checked?selected.add(entity.entity_id):selected.delete(entity.entity_id);markDirty();head.lastChild.textContent=countSelected(manageable)+(blocked?" · "+blocked+" gesperrt":"")});
    const info=text("span","entity-info");
    info.append(text("span","entity-name",entity.name||entity.entity_id),text("div","entity-id",entity.entity_id));if(entity.permission_supported===false)info.append(text("div","entity-id error-text","Von Voice Hub aus Sicherheitsgründen nicht freigebbar"));
    const state=text("span","entity-state",(entity.state??"unknown")+(entity.unit?" "+entity.unit:""));
