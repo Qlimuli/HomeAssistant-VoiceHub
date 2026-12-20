@@ -29,6 +29,12 @@ jobs:
       - name: Run Voice Hub security and audit tests
         run: |
           python -m unittest discover -s tests -p 'test_voice_hub_security.py' -v
+      - name: Run ingress access tests
+        run: |
+          python -m unittest discover -s tests -p 'test_panel_ingress.py' -v
+      - name: Check shell startup script
+        run: |
+          bash -n spoofoogle/rootfs/run.sh
       - name: Check native dashboard JavaScript
         run: |
           node --check spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.js
