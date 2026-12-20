@@ -38,7 +38,7 @@ def _clean_targets(targets):
         if not isinstance(item, dict):
             continue
         row = {}
-        for key in ("entity_id", "name", "device_name", "area", "domain", "state", "service"):
+        for key in ("entity_id", "name", "device_name", "area", "domain", "state", "service", "result"):
             value = item.get(key)
             if isinstance(value, str):
                 row[key] = value[:160]
