@@ -1,5 +1,5 @@
 name: "Home Assistant Voice Hub"
-version: "0.9.3"
+version: "0.9.4"
 slug: spoofoogle
 description: "Local, configurable Home Assistant voice commands for Google Home speakers."
 url: "https://github.com/Qlimuli/HomeAssistant-VoiceHub"
@@ -19,7 +19,7 @@ map:
   - type: share
     read_only: false
 ingress: true
-ingress_port: 8088
+ingress_port: 0
 panel_icon: mdi:microphone-message
 panel_title: Voice Hub
 panel_admin: true
