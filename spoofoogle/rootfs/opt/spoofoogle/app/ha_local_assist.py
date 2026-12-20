@@ -38,8 +38,8 @@ def speech(response):
     return ""
 
 
-def _looks_like_device_command(question):
-    """Fail closed for likely device intents instead of handing them to an LLM."""
+def _looks_like_device_command(question, root=ROOT):
+    """Fail closed for device-specific phrases rather than handing them to an LLM."""
     import unicodedata
     value = unicodedata.normalize("NFKD", question.casefold())
     value = "".join(ch for ch in value if not unicodedata.combining(ch))
@@ -51,16 +51,38 @@ def _looks_like_device_command(question):
         "dimme", "dimmen", "offne", "schliesse", "stoppe", "starte",
         "pausiere", "spiele", "aktiviere", "deaktiviere", "verriegle",
         "entriegle", "fahre", "fahr", "hoch", "runter", "heller", "dunkler",
-        "warmer", "kalter", "temperature", "temperatur",
+        "warmer", "kalter", "temperature", "temperatur", "turn", "switch",
+        "activate", "deactivate", "open", "close", "lock", "unlock", "start",
+        "stop", "pause", "play", "dim", "set", "increase", "decrease",
     }
     device = {
         "licht", "lichter", "lampe", "lampen", "beleuchtung", "steckdose",
         "steckdosen", "schalter", "rollo", "rollladen", "jalousie", "jalousien",
         "ventilator", "heizung", "thermostat", "klima", "klimaanlage",
         "staubsauger", "saugroboter", "roboter", "fernseher", "tv", "rollos",
-        "tuer", "tur", "schloss", "garage", "markise", "luftung",
+        "tuer", "tur", "schloss", "garage", "markise", "luftung", "rasenmaeher",
+        "media", "player", "vacuum", "light", "switch", "fan", "cover",
+        "climate", "lock", "curtain", "blind", "shutter", "socket", "outlet",
+        "heater", "thermostat", "television", "speaker", "door", "gate",
     }
-    return bool(words & action and words & device)
+    if words & action and words & device:
+        return True
+    # Match the configured HA names too. This covers user-defined names such
+    # as "Carportstrahler" or "Luba" which are not part of a static vocabulary.
+    try:
+        from ha_native import _catalog
+        for item in _catalog():
+            name = re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize(
+                "NFKD", str(item.get("name", "")).casefold()))
+            name = "".join(ch for ch in name if not unicodedata.combining(ch)).strip()
+            entity = re.sub(r"[^a-z0-9]+", " ", str(item.get("entity_id", "")).casefold())
+            for candidate in (name, entity):
+                if candidate and len(candidate) >= 3 and candidate in value:
+                    return True
+    except Exception:
+        # Static device/action vocabulary remains as a fail-closed fallback.
+        pass
+    return False
 
 
 def _audit(root, question, status, response="", targets=None, route="conversation"):
@@ -164,7 +186,7 @@ class Router:
                         _audit(root, question, "blocked", answer, [], route)
                         return answer
                     if code == "no_intent_match":
-                        if _looks_like_device_command(question):
+                        if _looks_like_device_command(question, root):
                             route = "blocked"
                             answer = "Diesen Smart-Home-Befehl konnte Home Assistant nicht eindeutig zuordnen. Es wurde kein Gerät gesteuert."
                             _audit(root, question, "not_matched", answer, [], route)
