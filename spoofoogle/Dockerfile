@@ -30,7 +30,12 @@ ARG UPSTREAM_REF=v0.8.0-alpha.6
 
 WORKDIR /opt/spoofoogle
 
-RUN git clone --depth 1 --branch "${UPSTREAM_REF}" "${UPSTREAM_REPO}" .
+RUN git clone --depth 1 --branch "${UPSTREAM_REF}" "${UPSTREAM_REPO}" . \
+ && test -f app/setup_tls.py \
+ && test -f app/automatic_tls.py \
+ && test -f app/device_manager.py \
+ && test -f app/device_test_worker.py
+
 
 RUN python3 -m venv /opt/spoofoogle/.venv \
  && /opt/spoofoogle/.venv/bin/pip install --no-cache-dir --upgrade pip \
