@@ -173,5 +173,14 @@ class VoiceHubSecurityTests(unittest.TestCase):
         self.assertNotIn('approval_mode="approve"', source)
 
 
+    def test_native_assist_policy_is_checked_for_every_conversation(self):
+        from ha_local_assist import Router
+        router = Router()
+        with patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": True}) as verify:
+            router.ensure_policy()
+            router.ensure_policy()
+        self.assertEqual(verify.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
