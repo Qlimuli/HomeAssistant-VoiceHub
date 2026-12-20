@@ -94,11 +94,22 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
             if path=='/api/voice-hub':
                 try:
-                    from ha_native import snapshot as ha_snapshot
+                    from ha_native import status as ha_status
                     from voice_commands import load as load_commands
                     from voice_audit import recent as recent_history
                     from voice_watchdog import snapshot as watchdog_snapshot
-                    ha=ha_snapshot()
+                    ha=ha_status()
+                    if not isinstance(ha,dict):ha={'connected':False,'message':'Home Assistant lieferte einen ungültigen Status.'}
+                    ha.setdefault('entities',[])
+                    ha.setdefault('devices',[])
+                    ha.setdefault('allowed_count',0)
+                    ha.setdefault('device_count',0)
+                    commands_error=None
+                    try:
+                        commands=load_commands(self.server.root)
+                    except Exception as error:
+                        commands=[]
+                        commands_error=type(error).__name__
                     speakers_data={}
                     speaker_error=None
                     try:
@@ -116,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
                         )})
                     return self.reply(200,{
                         'ha':ha,
-                        'commands':load_commands(self.server.root),
+                        'commands':commands,\n                        'commands_error':commands_error,
                         'history':recent_history(120),
                         'watchdog':watchdog_snapshot(),
                         'speakers':speakers,
@@ -126,7 +137,13 @@ class Handler(BaseHTTPRequestHandler):
                         'voice_stats':speakers_data.get('stats',{}) if isinstance(speakers_data,dict) else {},
                     })
                 except Exception as error:
-                    return self.reply(503,{'error':'Voice Hub Status konnte nicht vollständig geladen werden.','detail':type(error).__name__})
+                    return self.reply(200,{
+                        'ha':{'connected':False,'message':'Status konnte nicht vollständig geladen werden.','entities':[],'devices':[],'allowed_count':0,'device_count':0},
+                        'commands':[],'commands_error':type(error).__name__,
+                        'history':[],'watchdog':{'healthy':False,'message':'Watchdog-Status nicht verfügbar.'},
+                        'speakers':[],'speaker_error':type(error).__name__,
+                        'device_manager_ready':False,'speaker_scan_at':None,'voice_stats':{},
+                    })
             if path=='/api/voice-history':
                 try:
                     from voice_audit import recent as recent_history
