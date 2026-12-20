@@ -19,6 +19,43 @@ import voice_audit
 import voice_watchdog
 
 
+class GoogleAssistantBridgeTests(unittest.TestCase):
+    def test_yaml_exports_only_voicehub_allowlist_and_area_names(self):
+        rows = [
+            {"entity_id": "light.kitchen", "name": 'Kitchen "Main"',
+             "area": "Küche", "domain": "light"},
+            {"entity_id": "sensor.temperature", "name": "Temperature",
+             "area": "Nicht zugeordnet", "domain": "sensor"},
+        ]
+        with patch.object(ha_native, "_catalog", return_value=rows), \\
+             patch.object(ha_native, "_load_permissions", return_value={
+                 "entity_ids": ["light.kitchen"]
+             }), \\
+             patch.object(ha_native, "voice_entity_supported", return_value=True):
+            from google_assistant_bridge import generate
+            result = generate("home-assistant-12345")
+        self.assertEqual(result["entity_count"], 1)
+        self.assertIn('"light.kitchen":', result["yaml"])
+        self.assertIn('name: "Kitchen \\"Main\\""', result["yaml"])
+        self.assertIn('room: "Küche"', result["yaml"])
+        self.assertNotIn("sensor.temperature", result["yaml"])
+        self.assertIn("expose_by_default: false", result["yaml"])
+
+    def test_rejects_invalid_project_id(self):
+        from google_assistant_bridge import generate
+        with self.assertRaises(ValueError):
+            generate("../not-a-project")
+
+    def test_rejects_stale_allowlist_entries(self):
+        with patch.object(ha_native, "_catalog", return_value=[]), \\
+             patch.object(ha_native, "_load_permissions", return_value={
+                 "entity_ids": ["light.missing"]
+             }):
+            from google_assistant_bridge import generate
+            with self.assertRaises(ValueError):
+                generate("home-assistant-12345")
+
+
 class VoiceHubSecurityTests(unittest.TestCase):
     def test_assist_policy_requires_exact_local_and_cloud_exposures(self):
         with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["light.kitchen"]}), \
