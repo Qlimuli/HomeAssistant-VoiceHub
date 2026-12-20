@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-echo "[spoofoogle] 0.9.8 starting ($(python3 --version 2>&1))"
+echo "[spoofoogle] 0.9.9 startet ($(python3 --version 2>&1))"
 cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle missing"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
@@ -32,13 +32,18 @@ if [[ ${#PANEL_PASSWORD} -lt 12 || "${PANEL_PASSWORD}" == "spoofoogle-local" ]];
 fi
 export SPOOFOOGLE_PANEL_PASSWORD="${PANEL_PASSWORD}"
 
-if [[ ! -x .venv/bin/python ]]; then
-  echo "[spoofoogle] FATAL: .venv missing"
-  sleep infinity
+if [[ ! -x ${PYTHON} ]]; then
+  echo "[spoofoogle] FEHLER: Python-Umgebung fehlt. Das Add-on-Image ist unvollständig; bitte Add-on neu erstellen (nicht nur neu starten)."
+  exit 1
+fi
+PYTHON=${PYTHON}
+if ! "${PYTHON}" -c "import sys; assert sys.version_info >= (3, 12)" >/dev/null 2>&1; then
+  echo "[spoofoogle] FEHLER: Python-Umgebung ist beschädigt oder zu alt."
+  exit 1
 fi
 
 echo "[spoofoogle] preparing legacy internal panel-auth record"
-.venv/bin/python - <<'PY'
+${PYTHON} - <<'PY'
 import os, sys
 from pathlib import Path
 sys.path.insert(0, "/opt/spoofoogle/app")
@@ -54,7 +59,7 @@ PY
 # HA add-on: relax panel_access so the dashboard is reachable on the LAN
 # before network onboarding and with Host headers like HA IP / *.local.
 echo "[spoofoogle] applying HA panel access patch"
-.venv/bin/python - <<'PY'
+${PYTHON} - <<'PY'
 from pathlib import Path
 path = Path("/opt/spoofoogle/app/network_environment.py")
 text = path.read_text(encoding="utf-8")
@@ -118,7 +123,7 @@ PY
 # /api/codex/models, so the missing CLI (RuntimeError) killed the request thread
 # with a traceback on every poll. Turn it into a regular 400 JSON error instead.
 echo "[spoofoogle] applying Codex model catalog patch"
-.venv/bin/python - <<'PY'
+${PYTHON} - <<'PY'
 from pathlib import Path
 path = Path("/opt/spoofoogle/app/codex_model_catalog.py")
 marker = "HA_ADDON_CODEX_PATCH"
@@ -164,19 +169,19 @@ export HF_HUB_DISABLE_TELEMETRY=1
 # Configure, then fetch speech models (with retries) in the background.
 # It must not delay the GUI.
 (
-  .venv/bin/python linux/configure_install.py \
+  ${PYTHON} linux/configure_install.py \
     --speech-language "${SPEECH_LANG}" \
     --whisper-model "${WHISPER_MODEL}" \
     --yes || true
 
-  PIPER_VOICE=$(.venv/bin/python -I -c "import json;print(json.load(open('/opt/spoofoogle/app/speech_preferences.json')).get('piper_voice',''))" 2>/dev/null || true)
+  PIPER_VOICE=$(${PYTHON} -I -c "import json;print(json.load(open('/opt/spoofoogle/app/speech_preferences.json')).get('piper_voice',''))" 2>/dev/null || true)
   for attempt in 1 2 3 4 5 6; do
     ok=1
     echo "[models] attempt ${attempt}: whisper '${WHISPER_MODEL}'"
-    .venv/bin/python app/speech_models.py --whisper "${WHISPER_MODEL}" || ok=0
+    ${PYTHON} app/speech_models.py --whisper "${WHISPER_MODEL}" || ok=0
     if [[ -n "${PIPER_VOICE}" ]]; then
       echo "[models] attempt ${attempt}: piper voice '${PIPER_VOICE}'"
-      .venv/bin/python app/speech_models.py --piper "${PIPER_VOICE}" || ok=0
+      ${PYTHON} app/speech_models.py --piper "${PIPER_VOICE}" || ok=0
     fi
     if [[ ${ok} -eq 1 ]]; then
       echo "[models] speech models ready"
@@ -195,7 +200,7 @@ export HF_HUB_DISABLE_TELEMETRY=1
 # is found, so "no speakers found" can be traced to the network vs. the panel.
 (
   sleep 5
-  /opt/spoofoogle/.venv/bin/python -I - <<'PY'
+  ${PYTHON} -I - <<'PY'
 import socket, time
 try:
     from zeroconf import ServiceBrowser, Zeroconf
@@ -224,13 +229,30 @@ PY
 ) 2>&1 | sed -u 's/^/[mdns-probe] /' &
 
 cd /opt/spoofoogle/app
-echo "[spoofoogle] device_manager in background"
-../.venv/bin/python -u -B device_manager.py 2>&1 | sed -u 's/^/[device_manager] /' &
+# The upstream device worker requires a validated TLS bundle. Previously the
+# manager started unconditionally and each speaker worker crashed with
+# FileNotFoundError when assets/certs/leaf_chain_new3.pem was absent.
+echo "[spoofoogle] Prüfe TLS-Zertifikate für den Lautsprechertransport"
+if timeout 120 "${PYTHON}" - <<'PY'
+from pathlib import Path
+from setup_tls import ensure
+root = Path("/opt/spoofoogle/app")
+result = ensure(root, automatic=True)
+if not result.get("ready"):
+    raise SystemExit("TLS-Prüfung nicht erfolgreich")
+print("TLS-Zertifikate geprüft:", result.get("host_count", 0), "Dienste")
+PY
+then
+  echo "[spoofoogle] TLS-Prüfung erfolgreich; Geräteverwaltung wird gestartet"
+  "${PYTHON}" -u -B device_manager.py 2>&1 | sed -u 's/^/[device_manager] /' &
+else
+  echo "[spoofoogle] WARNUNG: Lautsprecherverwaltung bleibt deaktiviert, bis TLS korrekt vorbereitet wurde. Öffne im Voice Hub Installation → TLS und starte danach das Add-on neu."
+fi
 
 # Host-network add-ons must use the dynamic port allocated for Ingress.
 # The port is provided by the Supervisor's own add-on info endpoint.
 echo "[spoofoogle] retrieving Supervisor-assigned ingress port"
-INGRESS_PORT=$(/opt/spoofoogle/.venv/bin/python - <<'PY'
+INGRESS_PORT=$(${PYTHON} - <<'PY'
 import json
 import os
 import sys
@@ -264,4 +286,4 @@ if [[ ! "${INGRESS_PORT}" =~ ^[0-9]{1,5}$ ]] || (( INGRESS_PORT < 1 || INGRESS_P
 fi
 
 echo "[spoofoogle] Voice Hub Ingress listening on 0.0.0.0:${INGRESS_PORT}"
-exec ../.venv/bin/python -u -B panel_server.py --host 0.0.0.0 --port "${INGRESS_PORT}"
+exec ${PYTHON} -u -B panel_server.py --host 0.0.0.0 --port "${INGRESS_PORT}"
