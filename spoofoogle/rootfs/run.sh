@@ -21,10 +21,12 @@ export PYTHON
 SPEECH_LANG=de
 WHISPER_MODEL=base
 PANEL_PASSWORD=""
+ALLOW_LEGACY_TLS_BOOTSTRAP=false
 if [[ -f /data/options.json ]]; then
   SPEECH_LANG=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('speech_language') or 'de')" 2>/dev/null || echo de)
   WHISPER_MODEL=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('whisper_model') or 'base')" 2>/dev/null || echo base)
   PANEL_PASSWORD=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('panel_password') or '')" 2>/dev/null || echo "")
+  ALLOW_LEGACY_TLS_BOOTSTRAP=$(python3 -c "import json;print('true' if json.load(open('/data/options.json')).get('allow_legacy_tls_bootstrap') is True else 'false')" 2>/dev/null || echo false)
 fi
 
 # A private panel-auth record is retained for legacy internal routes. The main
@@ -238,11 +240,12 @@ cd /opt/spoofoogle/app
 # manager started unconditionally and each speaker worker crashed with
 # FileNotFoundError when assets/certs/leaf_chain_new3.pem was absent.
 echo "[spoofoogle] Prüfe TLS-Zertifikate und Python-Abhängigkeiten für den Lautsprechertransport"
+export ALLOW_LEGACY_TLS_BOOTSTRAP
 if timeout 120 "${PYTHON}" - <<'PY'
 from pathlib import Path
 from setup_tls import ensure
 root = Path("/opt/spoofoogle/app")
-result = ensure(root, automatic=True)
+result = ensure(root, automatic=(os.environ.get("ALLOW_LEGACY_TLS_BOOTSTRAP") == "true"))
 if not result.get("ready"):
     raise SystemExit("TLS-Prüfung nicht erfolgreich")
 print("TLS-Zertifikate geprüft:", result.get("host_count", 0), "Dienste")
@@ -251,7 +254,7 @@ then
   echo "[spoofoogle] TLS-Prüfung erfolgreich; Geräteverwaltung wird gestartet"
   "${PYTHON}" -u -B device_manager.py 2>&1 | sed -u 's/^/[device_manager] /' &
 else
-  echo "[spoofoogle] WARNUNG: Lautsprecherverwaltung bleibt deaktiviert, bis TLS korrekt vorbereitet wurde. Öffne im Voice Hub Installation → TLS und starte danach das Add-on neu."
+  echo "[spoofoogle] WARNUNG: Lautsprecherverwaltung bleibt deaktiviert, bis ein gültiges TLS-Bundle vorhanden ist. Der Legacy-Bootstrap mit widerrufenem Zwischenzertifikat ist standardmäßig deaktiviert. Nur bei bewusster Risikoakzeptanz in der Add-on-Konfiguration aktivieren; danach neu starten."
 fi
 
 # Host-network add-ons must use the dynamic port allocated for Ingress.
