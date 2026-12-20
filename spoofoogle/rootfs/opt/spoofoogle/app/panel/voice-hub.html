@@ -155,12 +155,20 @@ td{font-size:13px}
   <div class="actions"><button id="google-copy" class="secondary" type="button" disabled>YAML kopieren</button></div>
  </section>
  <section class="card">
-  <h2>Einmalige Einrichtung ohne Nabu Casa</h2>
+  <h2>Einmalige Einrichtung ohne Nabu Casa</h2><p class="muted">Die offizielle <a href="https://www.home-assistant.io/integrations/google_assistant/" target="_blank" rel="noopener">Home-Assistant-Anleitung</a> enthält ergänzende Screenshots und aktuelle Google-Console-Schritte.</p>
   <ol>
    <li>Lege unter <a href="https://console.home.google.com/projects" target="_blank" rel="noopener">Google Home Developer Console</a> ein Projekt an und erstelle eine <b>Cloud-to-Cloud</b>-Integration.</li>
    <li>Richte in Google Cloud ein Servicekonto mit der Rolle <b>Service Account Token Creator</b> ein, lade den JSON-Schlüssel herunter und speichere ihn in deinem Home-Assistant-Konfigurationsordner als <code>SERVICE_ACCOUNT.json</code>. Aktiviere außerdem die <b>HomeGraph API</b>.</li>
    <li>Trage oben die Projekt-ID ein und erzeuge die YAML-Konfiguration. Füge sie in deine <code>configuration.yaml</code> ein.</li>
-   <li>Trage in der Google-Integration die OAuth-Weiterleitungs-URL <code>https://oauth-redirect.googleusercontent.com/r/DEINE_PROJEKT_ID</code>, die HA-Endpunkte <code>/auth/authorize</code>, <code>/auth/token</code> und <code>/api/google_assistant</code> sowie die passende externe HTTPS-Domain ein.</li>
+   <li>Unter <b>Account Linking</b> der Google-Cloud-Integration trägst du ein:
+    <ul>
+     <li>OAuth Client ID: <code>https://oauth-redirect.googleusercontent.com/r/DEINE_PROJEKT_ID</code></li>
+     <li>Client Secret: ein beliebiger nicht leerer Wert ohne Sonderzeichen (Home Assistant verwendet ihn nicht).</li>
+     <li>Authorization URL: <code>https://DEINE-EXTERNE-HA-DOMAIN/auth/authorize</code></li>
+     <li>Token URL: <code>https://DEINE-EXTERNE-HA-DOMAIN/auth/token</code></li>
+     <li>Cloud fulfillment URL: <code>https://DEINE-EXTERNE-HA-DOMAIN/api/google_assistant</code></li>
+    </ul>
+   </li>
    <li>Stelle sicher, dass Home Assistant von Google über einen öffentlichen Hostnamen mit gültigem SSL-Zertifikat erreichbar ist. Interne Adressen wie <code>homeassistant.local</code> oder <code>192.168.x.x</code> reichen nicht.</li>
    <li>Starte Home Assistant neu, verknüpfe in der Google-Home-App unter „Works with Google“ deine Testintegration und sage anschließend „Hey Google, synchronisiere meine Geräte“.</li>
   </ol>
