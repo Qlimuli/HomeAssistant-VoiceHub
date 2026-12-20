@@ -92,6 +92,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,{'version':version(self.server.root.parent),'ready':True})
         if path.startswith('/api/'):
             if not self.authenticated():return self.reply(401,{'error':'Bitte anmelden.'})
+            if path=='/api/google-assistant-bridge':
+                try:
+                    from google_assistant_bridge import generate
+                    project_id=parse_qs(urlsplit(self.path).query).get('project_id',[''])[0]
+                    return self.reply(200,generate(project_id))
+                except ValueError as error:return self.reply(400,{'error':str(error)})
+                except Exception:return self.reply(503,{'error':'Die Google-Assistant-Konfiguration konnte nicht erstellt werden. Prüfe Home Assistant und die Voice-Hub-Freigaben.'})
             if path=='/api/voice-hub':
                 try:
                     from ha_native import status as ha_status
