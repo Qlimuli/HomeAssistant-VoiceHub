@@ -1,0 +1,283 @@
+"""Direct, allowlist-enforced Home Assistant access for the Spoofoogle add-on.
+
+Uses the Supervisor's Home Assistant Core API proxy. No external HA-MCP service
+is required. Every service call is checked against the locally stored entity
+allowlist immediately before dispatch.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+API = "http://supervisor/core/api"
+ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+MAX_ENTITIES = 10000
+MAX_ALLOWED = 1000
+TIMEOUT = 8
+
+SERVICE_RULES = {
+    "light": {"turn_on": {}, "turn_off": {}, "toggle": {}},
+    "switch": {"turn_on": {}, "turn_off": {}, "toggle": {}},
+    "input_boolean": {"turn_on": {}, "turn_off": {}, "toggle": {}},
+    "fan": {"turn_on": {}, "turn_off": {}, "toggle": {}, "set_percentage": {"percentage": "int"}},
+    "cover": {"open_cover": {}, "close_cover": {}, "stop_cover": {}, "set_cover_position": {"position": "int"}},
+    "climate": {"set_temperature": {"temperature": "number"}, "set_hvac_mode": {"hvac_mode": "hvac_mode"}},
+    "media_player": {
+        "turn_on": {}, "turn_off": {}, "media_play_pause": {}, "media_play": {},
+        "media_pause": {}, "media_next_track": {}, "media_previous_track": {},
+        "volume_up": {}, "volume_down": {}, "volume_mute": {"is_volume_muted": "bool"},
+    },
+    "lock": {"lock": {}, "unlock": {}},
+    "vacuum": {"start": {}, "stop": {}, "pause": {}, "return_to_base": {}},
+    "scene": {"turn_on": {}},
+    "script": {"turn_on": {}},
+    "button": {"press": {}},
+    "input_number": {"set_value": {"value": "number"}},
+}
+
+def _data_dir() -> Path:
+    return Path(os.environ.get("SPOOFOOGLE_DATA_DIR", "/data/spoofoogle"))
+
+def _permission_path() -> Path:
+    return _data_dir() / "ha_native_permissions.json"
+
+def _token() -> str:
+    value = os.environ.get("SUPERVISOR_TOKEN", "").strip()
+    if not value:
+        raise RuntimeError("Home Assistant API ist im Add-on nicht freigeschaltet.")
+    return value
+
+def _request(method: str, path: str, data=None):
+    body = None if data is None else json.dumps(data, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        API + path,
+        data=body,
+        method=method,
+        headers={"Authorization": "Bearer " + _token(), "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            raw = response.read(8_000_001)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Home Assistant API antwortet mit HTTP {error.code}.") from None
+    if len(raw) > 8_000_000:
+        raise RuntimeError("Home Assistant API-Antwort ist zu groß.")
+    if not raw:
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        raise RuntimeError("Home Assistant lieferte eine ungültige API-Antwort.") from None
+
+def _websocket_commands(commands: list[tuple[str, dict]]):
+    """Run read-only registry commands on one authenticated HA WebSocket."""
+    try:
+        import websocket
+    except ImportError:
+        raise RuntimeError("WebSocket-Abhängigkeit fehlt im Add-on.") from None
+    ws = websocket.create_connection(
+        "ws://supervisor/core/websocket", timeout=TIMEOUT,
+        http_proxy_host=None, http_proxy_port=None,
+        origin="http://supervisor",
+    )
+    try:
+        greeting = json.loads(ws.recv())
+        if greeting.get("type") != "auth_required":
+            raise RuntimeError("Unerwarteter Home-Assistant-WebSocket-Handshake.")
+        ws.send(json.dumps({"type": "auth", "access_token": _token()}))
+        auth = json.loads(ws.recv())
+        if auth.get("type") != "auth_ok":
+            raise RuntimeError("Home-Assistant-WebSocket-Authentifizierung fehlgeschlagen.")
+        result = []
+        for ident, (command, payload) in enumerate(commands, 1):
+            ws.send(json.dumps({"id": ident, "type": command, **payload}))
+            while True:
+                message = json.loads(ws.recv())
+                if message.get("id") != ident:
+                    continue
+                if not message.get("success"):
+                    raise RuntimeError("Home-Assistant-Registry konnte nicht gelesen werden.")
+                result.append(message.get("result"))
+                break
+        return result
+    finally:
+        ws.close()
+
+def _catalog():
+    states = _request("GET", "/states")
+    if not isinstance(states, list) or len(states) > MAX_ENTITIES:
+        raise RuntimeError("Ungültige oder zu große Entity-Liste von Home Assistant.")
+    entity_registry, device_registry, area_registry = _websocket_commands([
+        ("config/entity_registry/list", {}),
+        ("config/device_registry/list", {}),
+        ("config/area_registry/list", {}),
+    ])
+    if not all(isinstance(value, list) for value in (entity_registry, device_registry, area_registry)):
+        raise RuntimeError("Home-Assistant-Registry ist unvollständig.")
+    entities = {row.get("entity_id"): row for row in entity_registry if isinstance(row, dict)}
+    devices = {row.get("id"): row for row in device_registry if isinstance(row, dict)}
+    areas = {row.get("area_id"): row.get("name") for row in area_registry if isinstance(row, dict)}
+    output = []
+    for state in states:
+        if not isinstance(state, dict):
+            continue
+        entity_id = state.get("entity_id")
+        if not isinstance(entity_id, str) or not ENTITY_RE.fullmatch(entity_id):
+            continue
+        entry = entities.get(entity_id, {})
+        if entry.get("disabled_by") or entry.get("hidden_by"):
+            continue
+        device = devices.get(entry.get("device_id"), {})
+        area_id = entry.get("area_id") or device.get("area_id")
+        visited = set()
+        while not area_id and device.get("via_device_id") and device["via_device_id"] not in visited:
+            visited.add(device["via_device_id"])
+            device = devices.get(device["via_device_id"], {})
+            area_id = device.get("area_id")
+        attrs = state.get("attributes") or {}
+        output.append({
+            "entity_id": entity_id,
+            "domain": entity_id.split(".", 1)[0],
+            "name": str(attrs.get("friendly_name") or entry.get("name") or entry.get("original_name") or entity_id),
+            "area_id": area_id,
+            "area": areas.get(area_id) or "Nicht zugeordnet",
+            "state": str(state.get("state", "unknown")),
+            "unit": attrs.get("unit_of_measurement"),
+            "device_class": attrs.get("device_class"),
+            "hvac_modes": attrs.get("hvac_modes") if isinstance(attrs.get("hvac_modes"), list) else [],
+        })
+    output.sort(key=lambda item: (item["area"].casefold(), item["domain"], item["name"].casefold()))
+    return output
+
+def _load_permissions():
+    try:
+        value = json.loads(_permission_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        value = {"entity_ids": []}
+    ids = value.get("entity_ids", []) if isinstance(value, dict) else []
+    if not isinstance(ids, list):
+        ids = []
+    ids = sorted({item for item in ids if isinstance(item, str) and ENTITY_RE.fullmatch(item)})
+    return {"entity_ids": ids}
+
+def _revision(value):
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+def _save_permissions(entity_ids, expected_revision):
+    if not isinstance(entity_ids, list) or len(entity_ids) > MAX_ALLOWED:
+        raise ValueError("Wähle höchstens 1.000 freigegebene Geräte-Entitäten aus.")
+    if any(not isinstance(item, str) or not ENTITY_RE.fullmatch(item) for item in entity_ids):
+        raise ValueError("Die Freigabeliste enthält eine ungültige Entity-ID.")
+    current = _load_permissions()
+    if not isinstance(expected_revision, str) or expected_revision != _revision(current):
+        raise ValueError("Die Freigabeliste wurde zwischenzeitlich geändert. Bitte neu laden.")
+    catalog = _catalog()
+    existing = {item["entity_id"] for item in catalog}
+    proposed = sorted(set(entity_ids))
+    if not set(proposed).issubset(existing):
+        raise ValueError("Mindestens eine ausgewählte Entität existiert nicht mehr in Home Assistant.")
+    value = {"entity_ids": proposed, "updated_at": int(time.time())}
+    path = _permission_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, pending = tempfile.mkstemp(prefix=".ha-permissions-", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            json.dump(value, output, ensure_ascii=False, indent=2)
+            output.write("\n")
+        os.chmod(pending, 0o600)
+        os.replace(pending, path)
+    finally:
+        if os.path.exists(pending):
+            os.unlink(pending)
+    return snapshot()
+
+def snapshot():
+    permissions = _load_permissions()
+    catalog = _catalog()
+    allowed = set(permissions["entity_ids"])
+    for item in catalog:
+        item["allowed"] = item["entity_id"] in allowed
+        # The panel does not need internal HVAC metadata for display.
+        item.pop("hvac_modes", None)
+    return {
+        "connected": True,
+        "message": "Direkte Home-Assistant-Verbindung aktiv.",
+        "entities": catalog,
+        "allowed_count": len(allowed),
+        "revision": _revision(permissions),
+    }
+
+def save_permissions(data):
+    if not isinstance(data, dict) or set(data) != {"entity_ids", "expected_revision"}:
+        raise ValueError("Ungültige Freigabe-Anfrage.")
+    return _save_permissions(data["entity_ids"], data["expected_revision"])
+
+def _validate_service(entity, service, service_data):
+    domain = entity.split(".", 1)[0]
+    rules = SERVICE_RULES.get(domain, {})
+    if service not in rules:
+        raise ValueError("Dieser Dienst ist für den ausgewählten Gerätetyp nicht freigegeben.")
+    schema = rules[service]
+    if not isinstance(service_data, dict) or set(service_data) != set(schema):
+        if schema or service_data:
+            raise ValueError("Ungültige Parameter für diesen Dienst.")
+    clean = {}
+    for key, kind in schema.items():
+        value = service_data[key]
+        if kind == "int":
+            if type(value) is not int or not 0 <= value <= 100:
+                raise ValueError("Der Wert muss zwischen 0 und 100 liegen.")
+        elif kind == "number":
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not -50 <= float(value) <= 100:
+                raise ValueError("Ungültiger Zahlenwert.")
+            value = float(value)
+        elif kind == "bool":
+            if type(value) is not bool:
+                raise ValueError("Ungültiger Wahrheitswert.")
+        elif kind == "hvac_mode":
+            if not isinstance(value, str) or len(value) > 40 or any(ord(c) < 32 for c in value):
+                raise ValueError("Ungültiger HVAC-Modus.")
+        clean[key] = value
+    return domain, clean
+
+def call_service(data):
+    if not isinstance(data, dict) or set(data) != {"entity_id", "service", "service_data"}:
+        raise ValueError("Ungültige Service-Anfrage.")
+    entity_id, service, service_data = data["entity_id"], data["service"], data["service_data"]
+    if not isinstance(entity_id, str) or not ENTITY_RE.fullmatch(entity_id):
+        raise ValueError("Ungültige Entity-ID.")
+    if not isinstance(service, str):
+        raise ValueError("Ungültiger Dienst.")
+    allowed = set(_load_permissions()["entity_ids"])
+    if entity_id not in allowed:
+        raise PermissionError("Dieses Gerät ist in Spoofoogle nicht freigegeben.")
+    domain, clean = _validate_service(entity_id, service, service_data)
+    # Check that the target still exists and is not stale before dispatch.
+    state = _request("GET", "/states/" + entity_id)
+    if not isinstance(state, dict) or state.get("entity_id") != entity_id:
+        raise ValueError("Das Gerät ist in Home Assistant nicht mehr verfügbar.")
+    if domain == "climate" and service == "set_hvac_mode":
+        modes = (state.get("attributes") or {}).get("hvac_modes", [])
+        if clean["hvac_mode"] not in modes:
+            raise ValueError("Dieser Klimamodus wird vom Gerät nicht unterstützt.")
+    payload = {"entity_id": entity_id, **clean}
+    _request("POST", f"/services/{domain}/{service}", payload)
+    return {"ok": True, "entity_id": entity_id, "service": service}
+
+def status():
+    try:
+        token = _token()
+        if not token:
+            return {"connected": False, "message": "Home-Assistant-API nicht verfügbar."}
+        return snapshot()
+    except Exception as error:
+        # Never disclose credentials, request headers, or raw exception text.
+        return {"connected": False, "message": str(error) if isinstance(error, (RuntimeError, ValueError)) else "Home Assistant ist nicht erreichbar."}
