@@ -91,6 +91,11 @@ def _audit(root, question, status, response="", targets=None, route="conversatio
         record(root, question, status=status, response=response, targets=targets or [], route=route)
     except Exception:
         logging.warning("[ha-local] voice audit write failed")
+    try:
+        from voice_watchdog import record_execution
+        record_execution(status in {"success", "query"}, response or status)
+    except Exception:
+        pass
 
 
 class Router:
