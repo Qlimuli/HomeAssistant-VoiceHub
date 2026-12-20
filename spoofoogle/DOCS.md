@@ -1,4 +1,4 @@
-# Home Assistant Voice Hub 0.9.3
+# Home Assistant Voice Hub 0.9.5
 
 ## Open the interface
 
