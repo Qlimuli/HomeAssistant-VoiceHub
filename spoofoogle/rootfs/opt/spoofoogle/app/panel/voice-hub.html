@@ -156,6 +156,19 @@ td{font-size:13px}
 
 <section id="view-speakers" class="view" hidden>
  <section class="card">
+  <div class="card-head"><div><h2>Netzwerk für lokale Lautsprecher</h2><p class="muted">Voice Hub braucht das LAN-Interface, die IPv4-Adresse dieses Hosts, das Subnetz und den Router, um Google-Home-Geräte zu finden und ihre S3-Verbindung lokal umzuleiten.</p></div><span id="network-badge" class="chip">Wird geprüft</span></div>
+  <div id="network-status" class="status info">Netzwerkkonfiguration wird geladen …</div>
+  <div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+   <label class="field"><span>LAN-Interface</span><input id="network-interface" placeholder="z. B. eth0"></label>
+   <label class="field"><span>Lokale IPv4-Adresse</span><input id="network-local-ip" placeholder="z. B. 192.168.178.7"></label>
+   <label class="field"><span>IPv4-Subnetz (CIDR)</span><input id="network-subnet" placeholder="z. B. 192.168.178.0/24"></label>
+   <label class="field"><span>Router / Gateway IPv4</span><input id="network-router-ip" placeholder="z. B. 192.168.178.1"></label>
+   <label class="field"><span>Router MAC-Adresse</span><input id="network-router-mac" placeholder="aa:bb:cc:dd:ee:ff"></label>
+  </div>
+  <div class="actions"><button id="detect-network" class="secondary" type="button">Netzwerk automatisch erkennen</button><button id="save-network" type="button">Netzwerk speichern</button></div>
+  <p class="footer-note">Änderungen an Interface, IP oder Router werden aus Sicherheitsgründen abgelehnt, solange Lautsprecheragenten aktiv sind. Diese Konfiguration deckt den dokumentierten IPv4-Pfad ab; die IPv6-WAN-Sperre musst du separat am Router/VLAN einrichten.</p>
+ </section>
+ <section class="card">
   <div class="card-head"><div><h2>Google-Home-Lautsprecher</h2><p class="muted">Geräte im lokalen Netzwerk finden, Home-Assistant-Raum binden, testen und den lokalen Agenten starten.</p></div><button id="discover-speakers" type="button">Lautsprecher suchen</button></div>
   <div id="speaker-scan-status" class="muted small">Letzter Scan: noch unbekannt</div>
   <div id="speaker-manager-warning" class="warning" hidden>Der Geräte-Manager läuft nicht. Ohne ihn können erkannte Lautsprecher nicht dauerhaft verwaltet werden. Prüfe die Add-on-Protokolle und den Installationsstatus.</div>
