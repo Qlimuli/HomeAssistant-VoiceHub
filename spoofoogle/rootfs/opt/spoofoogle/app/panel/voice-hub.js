@@ -300,7 +300,7 @@ async function checkDiagnostics(){
   const files=result.files||[];
   const required=files.filter(item=>["Sprachverlauf","Native Sprachtransport","Spracherkennung-Diagnose"].includes(item.name));
   const transport=files.filter(item=>item.name.startsWith("Lautsprechertransport"));
-  const ready=manager.running&&required.some(item=>item.available)&&transport.every(item=>item.available);
+  const ready=manager.running&&required.some(item=>item.available)&&transport.length>0&&transport.every(item=>item.available);
   status.textContent=(ready?"Prüfung abgeschlossen.":"Prüfung mit Hinweisen abgeschlossen.")+" Geräteverwaltung: "+(manager.running?"aktiv":"nicht erreichbar")+" · aktive Worker: "+(manager.active_workers??0);
   status.className="status "+(ready?"ok":"warn");
   const rows=[
