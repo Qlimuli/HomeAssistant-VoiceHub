@@ -309,13 +309,15 @@ function renderSpeakers(){
   const addButton=(label,action,enabled=true,klass="secondary")=>{
    const b=text("button",klass,label);b.type="button";b.disabled=!enabled;b.addEventListener("click",()=>speakerAction(speaker,action));actions.append(b);
   };
-  if(speaker.driver==="managed"&&!speaker.profile_ready)addButton("Lautsprecher hinzufügen / binden","bind",true);
-  if(speaker.actions?.check)addButton("Verbindung prüfen","check",true);
-  if(speaker.actions?.test)addButton("Lokalen Transport testen","test",true);
+  if(speaker.driver==="managed"&&!speaker.profile_ready&&speaker.actions?.check)
+   addButton("Profil anlegen / Verbindung prüfen","check",true);
+  if(speaker.driver==="managed"&&speaker.profile_ready&&!speaker.agent_available&&speaker.actions?.bind)
+   addButton("HA-Gerät und Raum binden","bind",true);
+  if(speaker.actions?.test)addButton("Lokalen Transport testen","test",speaker.agent_available!==false);
   if(speaker.actions?.connect)addButton("Lokalen Agent starten","connect",true,"");
   if(speaker.actions?.disconnect)addButton("Trennen","disconnect",true,"danger");
   if(speaker.actions?.restart)addButton("Neustarten","restart",true);
-  if(speaker.profile_ready)addButton("HA-Raum zuordnen","room",speaker.driver==="managed"||speaker.driver==="primary");
+  if(speaker.profile_ready&&speaker.agent_available)addButton("HA-Raum zuordnen","room",speaker.driver==="managed"||speaker.driver==="primary");
   card.append(actions);root.append(card);
  });
 }
@@ -359,13 +361,18 @@ async function saveRoom(){
 async function refresh(){
  if(busy)return;busy=true;$("#refresh").disabled=true;
  try{
-  model=await api("api/voice-hub");
+  const [voiceData,environmentData]=await Promise.all([
+   api("api/voice-hub"),
+   api("api/environment").catch(error=>({configured:false,error:error.message,configuration:{}})),
+  ]);
+  model=voiceData;
+  model.environment=environmentData;
   selected=new Set((model.ha?.entities||[]).filter(e=>e.allowed).map(e=>e.entity_id));
   commands=Array.isArray(model.commands)?model.commands:[];
   dirty=false;
   $("#permission-dirty").textContent="Gespeichert";$("#permission-dirty").className="chip ok";
   $("#last-refresh").textContent="Aktualisiert "+new Date().toLocaleTimeString("de-DE");
-  renderOverview();renderDevices();renderCommands();renderHistory();renderSpeakers();
+  renderOverview();renderDevices();renderCommands();renderHistory();renderNetwork();renderSpeakers();
  }catch(error){setStatus("Voice Hub konnte nicht geladen werden: "+error.message,"bad");toast("Laden fehlgeschlagen: "+error.message,true)}
  finally{busy=false;$("#refresh").disabled=false}
 }
@@ -386,6 +393,8 @@ $("#add-command").addEventListener("click",()=>{commands.push({phrase:"",entity_
 $("#save-commands").addEventListener("click",saveCommands);
 $("#reload-history").addEventListener("click",refresh);
 $("#discover-speakers").addEventListener("click",discoverSpeakers);
+$("#detect-network").addEventListener("click",detectNetwork);
+$("#save-network").addEventListener("click",saveNetwork);
 $("#room-close").addEventListener("click",()=>{$("#room-modal").hidden=true;roomContext=null});
 $("#room-save").addEventListener("click",saveRoom);
 refresh();
