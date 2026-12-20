@@ -64,6 +64,10 @@ def answer(question, history=None, retry_transcription=None):
     from mini_timers import handle as handle_timer
     timer_response=handle_timer(question,root=ROOT)
     if timer_response is not None:return timer_response
+    from voice_commands import handle as handle_direct
+    direct_response = handle_direct(question, ROOT)
+    if direct_response is not None:
+        return direct_response
     from ha_native_voice import handle as handle_native
     native_response = handle_native(question, root=ROOT)
     if native_response is not None:
