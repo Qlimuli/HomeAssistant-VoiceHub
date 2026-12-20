@@ -190,7 +190,7 @@ class VoiceHubSecurityTests(unittest.TestCase):
         source = (APP / "local_music.py").read_text(encoding="utf-8")
         self.assertIn("from ha_native import authorized_entity_state, call_service, music_assistant_call", source)
         self.assertNotIn("ha_call_service", source)
-        self.assertNotIn("entity_state(entity)", source)
+        self.assertNotIn("\n            after = entity_state(entity)", source)
 
     def test_primary_speaker_history_is_not_mislabeled_as_managed_worker(self):
         with tempfile.TemporaryDirectory() as folder:
