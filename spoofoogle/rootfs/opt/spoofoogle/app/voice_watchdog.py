@@ -151,7 +151,7 @@ def record_execution(ok, message=""):
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as output:
                     json.dump(data, output, ensure_ascii=False)
-                    output.write("\\n")
+                    output.write("\n")
                 os.chmod(pending, 0o600)
                 os.replace(pending, path)
             finally:
