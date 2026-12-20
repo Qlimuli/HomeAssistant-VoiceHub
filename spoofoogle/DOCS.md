@@ -18,9 +18,18 @@ A Home Assistant device integration must already exist. Voice Hub does not pair 
 
 ## Google Home speaker management
 
-Use **Voice Hub → Google-Home-Lautsprecher** to discover Mini/Nest Mini devices via mDNS. The speaker must also exist in Home Assistant's Google Cast integration. Add/bind the discovered speaker to its HA Cast device, assign or verify its Home Assistant area, and complete the available transport/setup checks before starting its managed local agent.
+Use **Voice Hub → Google-Home-Lautsprecher** for the complete speaker onboarding sequence:
 
-A speaker is considered locally active only when its managed agent is running and its voice connection is confirmed. An active process alone is not proof that audio is being intercepted.
+1. Under **Netzwerk für lokale Lautsprecher**, select **Netzwerk automatisch erkennen** and verify the host interface, IPv4 address, subnet, router IP and router MAC. Save the settings before discovering speakers.
+2. Select **Lautsprecher suchen**. Voice Hub discovers Google Home Mini and Nest Mini devices on the configured IPv4 LAN using mDNS.
+3. For each new device, choose **Profil anlegen / Verbindung prüfen**. This verifies that the speaker responds on its Cast port and that the observed MAC address matches the discovered speaker.
+4. Choose **HA-Gerät und Raum binden**. The speaker must also exist in Home Assistant's Google Cast integration and its Cast device must be assigned to a Home Assistant area. Voice Hub matches the Cast UUID to the Home Assistant device registry and stores that exact source device ID.
+5. Choose **Lokalen Transport testen**. The speaker must successfully establish the local S3/TLS session and receive a local response.
+6. Only after the transport test is confirmed will **Lokalen Agent starten** become available.
+
+A speaker is shown as **Lokaler Sprachpfad aktiv** only when its managed agent is running and its voice connection is confirmed. A running process alone is not proof that its audio is intercepted. If the device is unavailable or has a changed identity, the manager disables unsafe actions until it is checked again.
+
+The network settings are used for IPv4 discovery and local traffic redirection. They do not configure an IPv6 router firewall. The required IPv6 WAN block must be configured separately on the router/VLAN for every managed speaker.
 
 ## Local speech and return audio
 
