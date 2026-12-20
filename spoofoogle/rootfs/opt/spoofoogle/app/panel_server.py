@@ -47,16 +47,23 @@ class Handler(BaseHTTPRequestHandler):
     server_version='SpoofooglePanel/0.6'
     def log_message(self,*args):pass
     def ingress_request(self):
-        value=self.headers.get('X-Ingress-Path','')
+        # Trust ingress headers only when the TCP peer is the Supervisor proxy.
+        # This prevents LAN clients from spoofing the header to bypass HA login.
+        try:
+            peer=ipaddress.ip_address(self.client_address[0])
+        except ValueError:
+            return False
+        if str(peer)!='172.30.32.2':
+            return False
+        value=self.headers.get('X-Forwarded-Prefix') or self.headers.get('X-Ingress-Path','')
         return value.startswith('/api/hassio_ingress/') and len(value)<256
 
     def allowed(self):
         if self.ingress_request():return True
         try:
-            from network_environment import panel_access
-            host=urlsplit('http://'+self.headers.get('Host','')).hostname
-            return panel_access(self.client_address[0],host,self.server.root)
-        except (ValueError,OSError):return False
+            return ipaddress.ip_address(self.client_address[0]).is_loopback and urlsplit(self.path).path=='/api/health'
+        except ValueError:
+            return False
     def cookie(self):
         try:
             cookies=http.cookies.SimpleCookie();cookies.load(self.headers.get('Cookie',''))
