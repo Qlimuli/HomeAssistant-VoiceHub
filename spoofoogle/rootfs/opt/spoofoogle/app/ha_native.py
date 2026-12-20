@@ -201,8 +201,6 @@ def _chunks(items, size=250):
 
 
 def _exposure_state(catalog=None):
-    if catalog is None:
-        catalog = _catalog()
     exposed, assist_default, google_default = _websocket_commands([
         ("homeassistant/expose_entity/list", {}),
         ("homeassistant/expose_new_entities/get", {"assistant": "conversation"}),
@@ -212,24 +210,23 @@ def _exposure_state(catalog=None):
         raise RuntimeError("Home Assistant lieferte keinen gültigen Assist-Freigabestatus.")
     mapping = exposed["exposed_entities"]
     allowed = set(_load_permissions()["entity_ids"])
-    known = {item["entity_id"] for item in catalog}
     conversation_on = {ident for ident, flags in mapping.items()
                        if isinstance(flags, dict) and flags.get("conversation") is True}
     google_on = {ident for ident, flags in mapping.items()
                  if isinstance(flags, dict) and flags.get("cloud.google_assistant") is True}
-    assist_missing = sorted((allowed & known) - conversation_on)
-    assist_extra = sorted(conversation_on & known - allowed)
-    google_extra = sorted(google_on & known)
+    assist_missing = sorted(allowed - conversation_on)
+    assist_extra = sorted(conversation_on - allowed)
+    google_extra = sorted(google_on)
     return {
         "conversation_expose_new": bool(assist_default.get("expose_new", True)) if isinstance(assist_default, dict) else True,
         "google_expose_new": bool(google_default.get("expose_new", True)) if isinstance(google_default, dict) else True,
-        "conversation_exposed_count": len(conversation_on & known),
-        "google_exposed_count": len(google_on & known),
+        "conversation_exposed_count": len(conversation_on),
+        "google_exposed_count": len(google_on),
         "assist_missing": assist_missing[:50],
         "assist_extra": assist_extra[:50],
         "google_exposed": google_extra[:50],
-        "synchronized": (not bool(assist_default.get("expose_new", True))
-                         and not bool(google_default.get("expose_new", True))
+        "synchronized": (isinstance(assist_default, dict) and assist_default.get("expose_new") is False
+                         and isinstance(google_default, dict) and google_default.get("expose_new") is False
                          and not assist_missing and not assist_extra and not google_extra),
     }
 
