@@ -1,0 +1,143 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+APP = Path(__file__).resolve().parents[1] / "spoofoogle/rootfs/opt/spoofoogle/app"
+sys.path.insert(0, str(APP))
+
+import ha_native
+import ha_local_assist
+import voice_audit
+import voice_watchdog
+
+
+class VoiceHubSecurityTests(unittest.TestCase):
+    def test_assist_policy_requires_exact_local_and_cloud_exposures(self):
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["light.kitchen"]}), \
+             patch.object(ha_native, "_websocket_commands", return_value=[
+                 {"exposed_entities": {"light.kitchen": {"conversation": True}}},
+                 {"expose_new": False},
+                 {"expose_new": False},
+             ]):
+            result = ha_native.verify_voice_assistant_policy()
+        self.assertTrue(result["synchronized"])
+        self.assertEqual(result["google_cloud_exposed_count"], 0)
+
+    def test_assist_policy_rejects_unapproved_and_google_exposed_entities(self):
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["light.kitchen"]}), \
+             patch.object(ha_native, "_websocket_commands", return_value=[
+                 {"exposed_entities": {
+                     "light.kitchen": {"conversation": True},
+                     "switch.garage": {"conversation": True, "cloud.google_assistant": True},
+                 }},
+                 {"expose_new": True},
+                 {"expose_new": False},
+             ]):
+            result = ha_native.verify_voice_assistant_policy()
+        self.assertFalse(result["synchronized"])
+        self.assertEqual(result["google_cloud_exposed_count"], 1)
+
+    def test_assist_area_and_domain_targets_intersect(self):
+        catalog = [
+            {"entity_id": "light.kitchen", "name": "Kitchen Light", "device_name": "Kitchen",
+             "area": "Kitchen", "area_id": "kitchen", "floor_id": "ground",
+             "domain": "light", "device_class": "light", "state": "on"},
+            {"entity_id": "sensor.kitchen_temp", "name": "Temperature", "device_name": "Sensor",
+             "area": "Kitchen", "area_id": "kitchen", "floor_id": "ground",
+             "domain": "sensor", "device_class": "temperature", "state": "20"},
+            {"entity_id": "light.bedroom", "name": "Bedroom Light", "device_name": "Bedroom",
+             "area": "Bedroom", "area_id": "bedroom", "floor_id": "upstairs",
+             "domain": "light", "device_class": "light", "state": "off"},
+        ]
+        with patch.object(ha_native, "_catalog", return_value=catalog), \
+             patch.object(ha_native, "_load_permissions", return_value={
+                 "entity_ids": [item["entity_id"] for item in catalog]
+             }):
+            result = ha_native.resolve_conversation_targets([
+                {"type": "area", "id": "kitchen"},
+                {"type": "domain", "id": "light"},
+            ])
+        self.assertEqual([item["entity_id"] for item in result], ["light.kitchen"])
+
+    def test_specific_entity_target_is_not_expanded_to_whole_area(self):
+        catalog = [
+            {"entity_id": "light.kitchen", "name": "Kitchen Light", "device_name": "Kitchen",
+             "area": "Kitchen", "area_id": "kitchen", "floor_id": "ground",
+             "domain": "light", "device_class": "light", "state": "on"},
+            {"entity_id": "light.kitchen_strip", "name": "Kitchen Strip", "device_name": "Kitchen",
+             "area": "Kitchen", "area_id": "kitchen", "floor_id": "ground",
+             "domain": "light", "device_class": "light", "state": "off"},
+        ]
+        with patch.object(ha_native, "_catalog", return_value=catalog), \
+             patch.object(ha_native, "_load_permissions", return_value={
+                 "entity_ids": [item["entity_id"] for item in catalog]
+             }):
+            result = ha_native.resolve_conversation_targets([
+                {"type": "area", "id": "kitchen"},
+                {"type": "domain", "id": "light"},
+                {"type": "entity", "id": "light.kitchen"},
+            ])
+        self.assertEqual([item["entity_id"] for item in result], ["light.kitchen"])
+
+    def test_native_conversation_uses_supervisor_websocket(self):
+        response = {"response": {"response_type": "action_done", "data": {"success": [], "failed": []}}}
+        with patch.object(ha_native, "_websocket_commands", return_value=[response]) as websocket:
+            result = ha_native.conversation_process({"text": "Licht an", "language": "de"})
+        self.assertEqual(result, response)
+        websocket.assert_called_once_with([("conversation/process", {
+            "text": "Licht an", "language": "de", "agent_id": "conversation.home_assistant"
+        })])
+
+    def test_native_conversation_rejects_invalid_payload(self):
+        with self.assertRaises(ValueError):
+            ha_native.conversation_process({"text": " "})
+        with self.assertRaises(ValueError):
+            ha_native.conversation_process({"text": "Licht an", "token": "not-allowed"})
+
+    def test_device_command_without_assist_match_does_not_fall_through_to_llm(self):
+        with patch.object(ha_native, "_catalog", return_value=[]):
+            self.assertTrue(ha_local_assist._looks_like_device_command("Schalte das Licht im Wohnzimmer an"))
+            self.assertTrue(ha_local_assist._looks_like_device_command("Stoppe den Saugroboter"))
+
+    def test_custom_ha_entity_name_is_detected_for_fail_closed_routing(self):
+        with patch.object(ha_native, "_catalog", return_value=[
+            {"name": "Carportstrahler", "entity_id": "light.carportstrahler"}
+        ]):
+            self.assertTrue(ha_local_assist._looks_like_device_command("Bitte Carportstrahler einschalten"))
+
+    def test_voice_history_persists_speaker_and_controlled_entities(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data_dir = Path(folder) / "data"
+            root = Path(folder) / "runtime" / "device_agents" / "0123456789abcdef" / "app"
+            root.mkdir(parents=True)
+            (root / "voice_device.json").write_text(json.dumps({
+                "name": "Google Home Küche", "room": "Küche", "ha_device_id": "ha-device-id"
+            }), encoding="utf-8")
+            with patch.dict(os.environ, {"SPOOFOOGLE_DATA_DIR": str(data_dir)}):
+                voice_audit.record(root, "Licht Küche an", status="success",
+                    response="Küchenlicht eingeschaltet.", targets=[{
+                        "entity_id": "light.kueche", "name": "Küchenlicht",
+                        "device_name": "Küche", "area": "Küche", "service": "turn_on"
+                    }], route="conversation")
+                rows = voice_audit.recent(10)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["speaker"]["name"], "Google Home Küche")
+        self.assertEqual(rows[0]["targets"][0]["entity_id"], "light.kueche")
+
+    def test_watchdog_telemetry_is_shared_between_worker_processes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"SPOOFOOGLE_DATA_DIR": folder}):
+                voice_watchdog.record_execution(False, "HA call failed")
+                snapshot = voice_watchdog.snapshot()
+                runtime = json.loads((Path(folder) / "voice_watchdog_runtime.json").read_text(encoding="utf-8"))
+        self.assertFalse(snapshot["last_command_ok"])
+        self.assertGreaterEqual(snapshot["command_failures"], 1)
+        self.assertEqual(runtime["last_command_message"], "HA call failed")
+
+
+if __name__ == "__main__":
+    unittest.main()
