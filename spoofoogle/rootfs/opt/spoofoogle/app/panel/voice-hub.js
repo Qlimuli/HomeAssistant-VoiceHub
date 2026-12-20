@@ -311,7 +311,9 @@ async function checkDiagnostics(){
   ];
   rows.forEach(item=>{
    const row=text("div","entity-row");
-   row.append(chip(item.available?"OK":"Fehlt",item.available?"ok":"warn"),text("div","entity-info",item.name+" · "+item.detail));
+   const state=item.available?"OK":item.exists?"Leer":"Fehlt";
+   const tone=item.available?"ok":"warn";
+   row.append(chip(state,tone),text("div","entity-info",item.name+" · "+item.detail));
    root.append(row);
   });
   if(!transport.length)root.append(text("div","entity-row","Noch keine separaten Lautsprecher-Transportprotokolle gefunden. Starte zuerst einen lokalen Transporttest."));
