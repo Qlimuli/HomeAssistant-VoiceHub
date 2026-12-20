@@ -234,6 +234,34 @@ def _exposure_state(catalog=None):
     }
 
 
+def verify_voice_assistant_policy():
+    exposed, assist_default, google_default = _websocket_commands([
+        ("homeassistant/expose_entity/list", {}),
+        ("homeassistant/expose_new_entities/get", {"assistant": "conversation"}),
+        ("homeassistant/expose_new_entities/get", {"assistant": "cloud.google_assistant"}),
+    ])
+    if not isinstance(exposed, dict) or not isinstance(exposed.get("exposed_entities"), dict):
+        raise RuntimeError("Home Assistant lieferte keinen gültigen Assist-Freigabestatus.")
+    mapping = exposed["exposed_entities"]
+    allowed = set(_load_permissions()["entity_ids"])
+    conversation_on = {ident for ident, flags in mapping.items()
+                       if isinstance(flags, dict) and flags.get("conversation") is True}
+    google_on = {ident for ident, flags in mapping.items()
+                 if isinstance(flags, dict) and flags.get("cloud.google_assistant") is True}
+    synchronized = (
+        isinstance(assist_default, dict) and assist_default.get("expose_new") is False
+        and isinstance(google_default, dict) and google_default.get("expose_new") is False
+        and conversation_on == allowed and not google_on
+    )
+    return {
+        "synchronized": synchronized,
+        "conversation_allowed_count": len(conversation_on),
+        "google_cloud_exposed_count": len(google_on),
+        "conversation_expose_new": assist_default.get("expose_new") if isinstance(assist_default, dict) else None,
+        "google_expose_new": google_default.get("expose_new") if isinstance(google_default, dict) else None,
+    }
+
+
 def apply_voice_assistant_policy(entity_ids=None):
     """Make HA Assist the only HA voice assistant allowed to see Voice Hub devices."""
     catalog = _catalog()
