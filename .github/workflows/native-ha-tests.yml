@@ -44,7 +44,9 @@ jobs:
           html = Path("spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.html").read_text(encoding="utf-8")
           js = Path("spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.js").read_text(encoding="utf-8")
           assert startup.index("PYTHON=/opt/spoofoogle/.venv/bin/python") < startup.index('if [[ ! -x "${PYTHON}" ]]')
-          assert "ensure(root, automatic=True)" in startup
+          assert "ALLOW_LEGACY_TLS_BOOTSTRAP=false" in startup
+          assert "ensure(root, automatic=(os.environ.get" in startup
+          assert "allow_legacy_tls_bootstrap: false" in Path("spoofoogle/config.yaml").read_text(encoding="utf-8")
           assert "api/diagnostics/logs" in panel
           assert "check-diagnostics" in html and "checkDiagnostics" in js
           PY
