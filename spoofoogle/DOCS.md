@@ -1,4 +1,4 @@
-## Fehlerbehebung: fehlende TLS-Zertifikate (Version 0.9.11)
+## Fehlerbehebung: fehlende TLS-Zertifikate (Version 0.9.12)
 
 Wenn im Protokoll `tls_bundle_required` erscheint, ist die lokale Google-Home-Mikrofonstrecke nicht verfügbar. mDNS kann Lautsprecher weiterhin finden und Whisper/Piper können bereit sein; beides beweist keine funktionierende Audioverbindung.
 
