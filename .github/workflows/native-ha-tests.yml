@@ -45,6 +45,12 @@ jobs:
           assert "ensure(root, automatic=(os.environ.get" in startup
           assert "allow_legacy_tls_bootstrap: false" in Path("spoofoogle/config.yaml").read_text(encoding="utf-8")
           assert "api/diagnostics/logs" in panel
+          assert "ALLOW_LEGACY_TLS_BOOTSTRAP" in panel
+          assert "tls_state=audit_tls(self.server.root)" in panel
+          watchdog = Path("spoofoogle/rootfs/opt/spoofoogle/app/voice_watchdog.py").read_text(encoding="utf-8")
+          assert "TLS-Zertifikatsbundle fehlt oder ist ungültig" in watchdog
+          assert "const tls=result.tls||{}" in js
+          assert "TLS-Zertifikate" in js
           assert "check-diagnostics" in html and "checkDiagnostics" in js
           PY
       - name: Check shell startup script
