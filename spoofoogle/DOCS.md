@@ -16,6 +16,12 @@ A Home Assistant device integration must already exist. Voice Hub does not pair 
 
 **Default deny:** new HA entities are not automatically allowed. Only the stored Voice Hub allowlist is exposed to Home Assistant's local conversation assistant. The watchdog checks for drift and attempts to reapply that list. Before a native service call, Voice Hub checks the entity allowlist and the live HA Assist/Google Assistant exposure policy again. If the policy cannot be verified, the command is denied.
 
+## TLS-Kompatibilitätsmodus und Sicherheit
+
+Der Start prüft Zertifikate, Schlüssel und Hostnamen, bevor der Geräte-Manager gestartet wird. Ein fehlendes oder ungültiges Zertifikat führt zu einer klaren Warnung; der Worker wird nicht mit fehlenden Dateien gestartet.
+
+**Wichtig:** Der optionale Legacy-Bootstrap des Upstream-Projekts verwendet einen ausdrücklich widerrufenen Zwischenzertifikat-Schlüssel. Er ist deshalb standardmäßig deaktiviert. Nur wenn du dieses bekannte Risiko bewusst akzeptierst, kannst du in der Add-on-Konfiguration `allow_legacy_tls_bootstrap` aktivieren. Bevorzugt sollte ein gültiges, bewusst bereitgestelltes TLS-Bundle verwendet werden. Ein erfolgreicher Dateicheck ist kein Nachweis, dass die Firmware das Zertifikat akzeptiert; dafür ist der echte Lautsprecher-Transporttest erforderlich.
+
 ## Google Home speaker management
 
 Use **Voice Hub → Google-Home-Lautsprecher** for the complete speaker onboarding sequence:
