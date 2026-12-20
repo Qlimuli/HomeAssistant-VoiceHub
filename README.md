@@ -1,41 +1,54 @@
-# Spoofoogle Home Assistant Add-on Repository
+# Home Assistant Voice Hub
 
-**Repository URL to add in Home Assistant:**
+Home Assistant add-on for locally processing Google Home Mini / Nest Mini voice requests and controlling explicitly approved Home Assistant entities.
 
-```
-https://github.com/Qlimuli/HomeAssistant-VoiceHub
-```
+**Repository:** https://github.com/Qlimuli/HomeAssistant-VoiceHub
 
-Upstream project: [bskrobek/spoofoogle](https://github.com/bskrobek/spoofoogle)
+## Home Assistant installation
 
-## If the add-on does not appear or install
+1. Open **Settings → Apps → App store → ⋮ → Repositories**.
+2. Add https://github.com/Qlimuli/HomeAssistant-VoiceHub.
+3. Reload the app store and install **Home Assistant Voice Hub**.
+4. Open the add-on and use **Open Web UI** / the **Voice Hub** sidebar entry.
 
-1. Open **Settings → Apps** → three-dot menu → **Repositories**.
-2. Make sure `https://github.com/Qlimuli/HomeAssistant-VoiceHub` is listed.
-3. Tap the three dots next to it and choose **Reload** / **Update** (wording depends on HA version).
-4. Go back to the store and search for **Spoofoogle**.
-5. Install. The first build is local and can take several minutes – watch the progress / logs.
+The add-on uses Home Assistant Ingress. The management dashboard is served inside Home Assistant; the former standalone port 8088 dashboard is not the primary UI.
 
-If it still fails silently:
+## What the Voice Hub manages
 
-- Check **Settings → System → Logs** (Supervisor / Core) for messages containing `spoofoogle` or the repository URL.
-- Ensure your machine architecture is `amd64` or `aarch64`.
-- Try removing and re-adding the repository.
+The dashboard contains:
 
-## Important
+- **Overview:** Home Assistant connection, Assist exposure policy, active speakers, watchdog and recent activity.
+- **Devices & permissions:** device groups from Home Assistant's device/entity registries, areas, floors, state and per-entity allow/deny switches.
+- **Voice commands:** exact phrases mapped to an allowed HA entity and a supported service.
+- **History:** timestamp, recognized phrase, speaker/room, result and the exact affected/failed HA entities.
+- **Google Home speakers:** mDNS discovery, native Google Cast device binding, room assignment and speaker lifecycle controls.
 
-This is an experimental packaging. Spoofoogle is alpha software and designed for a dedicated Linux host. The add-on uses host networking and elevated privileges; full speaker preparation may still require the native installer from the upstream project.
+Physical smart-home products must first be added to Home Assistant through their supported integration, Matter, Zigbee, Z-Wave or other supported connection. Voice Hub then reads those existing HA devices and decides which entities its local Assist route is allowed to see. It does not replace the device's Home Assistant integration or perform vendor pairing on its own.
 
+## How local device control works
 
-## Native Home Assistant device control
+When a Google Home Mini/Nest Mini has been successfully onboarded and its local voice agent is active, its voice traffic for the local S3 speech endpoint is handled by the Voice Hub. Recognized speech is sent to Home Assistant's native conversation/process WebSocket API through the Supervisor connection. The Home Assistant response is returned through the speaker's local S3 audio session.
 
-The add-on adds a direct Supervisor/Core API integration, an entity-level permission page and local German on/off voice intents. No external HA-MCP server is required for this native path. See [add-on documentation](spoofoogle/DOCS.md) for setup, permission boundaries and current intent coverage.
+The Voice Hub stores an entity allowlist in /data/spoofoogle/ha_native_permissions.json and synchronizes it with Home Assistant's voice exposure settings:
 
+- Only allowed entities are exposed to the local conversation assistant.
+- Automatic exposure of new entities is disabled.
+- Entities exposed to Home Assistant's cloud.google_assistant assistant are removed.
+- The watchdog checks the policy every 30 seconds and attempts to restore the saved allowlist if it drifts.
+- The service-dispatch boundary checks the policy again before a Voice Hub native service call.
 
-## Configurable direct voice commands
+The policy changes Home Assistant's global Google Assistant exposure list. This means entities are no longer available to Home Assistant's Google Assistant Cloud integration unless explicitly re-exposed elsewhere. It does not disconnect third-party cloud integrations already configured directly in the Google Home app.
 
-Open the authenticated dashboard and select **Direktbefehle**. Add exact German phrases and map each phrase to a Home Assistant entity and supported service. Commands are only accepted for entities already enabled in **Home-Assistant-Geräte**; permissions are rechecked when saving and again immediately before execution. The configuration is stored in the add-on runtime data directory.
+## Important limits before relying on cloud isolation
 
-Direct phrases are processed as soon as the existing speech pipeline receives recognized text. This removes a second Spoofoogle-specific activation phrase, but does not bypass the Google Home wake word. Google Home does not expose its continuously captured raw microphone stream to this add-on, so a custom wake word cannot be implemented for ordinary Google Home Mini/Nest Mini microphones.
+A speaker must be fully onboarded, bound to its Home Assistant Cast device/area, pass the transport test, and show **Lokaler Sprachpfad aktiv** before its speech traffic can be treated as locally handled.
 
-Speaker-specific room context is not yet attached to the current speech-pipeline request. Until that is wired through and verified, configured commands target an explicit entity rather than guessing a room from the speaker.
+The currently inherited speaker network rules block IPv4 WAN forwarding and redirect the supported local speech traffic. IPv6 WAN isolation is **not yet implemented or verified**. A speaker with IPv6 Internet access may therefore still have a cloud route. Until IPv6 is disabled for these speakers or blocked at the router/VLAN and the result is verified, this add-on must not be described as a complete Google Cloud bypass.
+
+Google Home's own **Hey Google** wake phrase remains required. Google does not expose the continuously captured raw microphone stream from an ordinary Mini/Nest Mini to this add-on, so a custom wake word cannot be substituted on that hardware. A separate local microphone/satellite is required for custom wake-word detection.
+
+## Checks and development
+
+The CI workflow compiles the add-on's Python modules, runs Home Assistant/voice-command/security regression tests and validates the dashboard JavaScript. GitHub CI does not replace end-to-end testing against a physical Google Home speaker and a live Home Assistant instance.
+
+Upstream project: https://github.com/bskrobek/spoofoogle
