@@ -18,11 +18,13 @@ privileged:
 map:
   - type: share
     read_only: false
-ports:
-  8088/tcp: 8088
-ports_description:
-  8088/tcp: Spoofoogle web dashboard (LAN only)
-webui: "http://[HOST]:[PORT:8088]"
+ingress: true
+ingress_port: 8088
+panel_icon: mdi:microphone-message
+panel_title: Voice Hub
+panel_admin: true
+ports: {}
+
 options:
   speech_language: de
   whisper_model: base
