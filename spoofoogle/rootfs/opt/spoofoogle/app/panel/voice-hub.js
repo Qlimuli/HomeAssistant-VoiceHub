@@ -302,10 +302,11 @@ async function checkDiagnostics(){
   const required=files.filter(item=>["Sprachverlauf","Native Sprachtransport","Spracherkennung-Diagnose"].includes(item.name));
   const transport=files.filter(item=>item.name.startsWith("Lautsprechertransport"));
   const ready=tls.ready&&manager.running&&required.some(item=>item.available)&&transport.length>0&&transport.every(item=>item.available);
-  status.textContent=(ready?"Prüfung erfolgreich.":"Prüfung mit Fehlern oder offenen Voraussetzungen.")+" TLS: "+(tls.ready?"bereit":"nicht bereit ("+(tls.code||"Zertifikatsbundle fehlt")+")")+" · Geräteverwaltung: "+(manager.running?"aktiv":"nicht erreichbar")+" · aktive Worker: "+(manager.active_workers??0);
+  const tlsDetail=tls.ready?"Zertifikatsbundle und Dienstnamen geprüft.":tls.code==="tls_bundle_required"?"Zertifikat und privater Schlüssel fehlen. Die alte automatische Erstellung ist wegen eines kompromittierten CA-Schlüssels dauerhaft gesperrt; für den Google-Mikrofontransport gibt es derzeit keinen sicheren Ersatz.":"Zertifikatsprüfung fehlgeschlagen: "+(tls.code||"unbekannter Fehler");
+  status.textContent=(ready?"Prüfung erfolgreich.":"Prüfung mit Fehlern oder offenen Voraussetzungen.")+" TLS: "+(tls.ready?"bereit":"nicht bereit – "+(tls.code==="tls_bundle_required"?"Zertifikate fehlen":"Prüfung fehlgeschlagen"))+" · Geräteverwaltung: "+(manager.running?"aktiv":"nicht erreichbar")+" · aktive Worker: "+(manager.active_workers??0);
   status.className="status "+(ready?"ok":"warn");
   const rows=[
-   {name:"TLS-Zertifikate",available:tls.ready,detail:tls.ready?"Zertifikatsbundle und Dienstnamen geprüft.":"Nicht bereit: "+(tls.code||"Zertifikatsbundle fehlt")},
+   {name:"TLS-Zertifikate",available:tls.ready,detail:tlsDetail},
    {name:"Geräteverwaltung",available:manager.running,detail:"Heartbeat: "+fmtTime(manager.last_heartbeat)+" · Worker: "+(manager.active_workers??0)},
    ...files.map(item=>({name:item.name,available:item.available,detail:item.available
     ?item.entries+" Einträge im letzten Dateiausschnitt · "+item.bytes+" Byte · zuletzt "+fmtTime(item.updated_at)
@@ -313,7 +314,7 @@ async function checkDiagnostics(){
   ];
   rows.forEach(item=>{
    const row=text("div","entity-row");
-   const state=item.available?"OK":item.exists?"Leer":"Fehlt";
+   const state=item.available?"In Ordnung":item.exists?"Leer":"Fehlt";
    const tone=item.available?"ok":"warn";
    row.append(chip(state,tone),text("div","entity-info",item.name+" · "+item.detail));
    root.append(row);
