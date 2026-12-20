@@ -179,10 +179,17 @@ class Handler(BaseHTTPRequestHandler):
                         except (OSError,ValueError): manager_state={}
                     updated=manager_state.get('updated')
                     manager_ok=manager_state.get('running') is True and isinstance(updated,(int,float)) and time.time()-updated<10
+                    try:
+                        from setup_tls import audit as audit_tls
+                        tls_state=audit_tls(self.server.root)
+                    except Exception as error:
+                        tls_state={'ready':False,'code':type(error).__name__}
                     return self.reply(200,{
                         'checked_at':time.time(),
                         'log_directory_available':log_dir.is_dir(),
                         'files':files,
+                        'tls':{'ready':bool(tls_state.get('ready')),'code':tls_state.get('code'),
+                               'known_revoked_intermediate':bool(tls_state.get('known_revoked_intermediate'))},
                         'device_manager':{'running':manager_ok,'last_heartbeat':updated,
                                           'active_workers':len(manager_state.get('active_keys',[])) if isinstance(manager_state.get('active_keys',[]),list) else 0},
                     })
