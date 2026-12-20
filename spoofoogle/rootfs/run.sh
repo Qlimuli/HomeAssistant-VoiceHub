@@ -58,7 +58,7 @@ p = Path("/opt/spoofoogle/runtime/panel_auth.json")
 p.parent.mkdir(parents=True, exist_ok=True)
 atomic_json(p, password_record(os.environ["SPOOFOOGLE_PANEL_PASSWORD"]))
 p.chmod(0o600)
-print("panel_auth ok", p, "bytes", p.stat().st_size)
+print("Panel-Anmeldung bereit:", p, "Bytes", p.stat().st_size)
 PY
 
 # HA add-on: relax panel_access so the dashboard is reachable on the LAN
@@ -70,7 +70,7 @@ path = Path("/opt/spoofoogle/app/network_environment.py")
 text = path.read_text(encoding="utf-8")
 marker = "# HA_ADDON_PANEL_ACCESS_PATCH"
 if marker in text:
-    print("panel access patch already present")
+    print("Zugriffsregel für die Oberfläche bereits angepasst")
 else:
     patch = '''
 
@@ -118,9 +118,9 @@ def panel_access(peer, host, root):
     if n != 1:
         # Fallback: append override at end of module
         new_text = text.rstrip() + "\n" + patch + "\n"
-        print("panel access patch appended (regex replace missed)")
+        print("Zugriffsregel ergänzt; automatischer Austausch war nicht möglich")
     else:
-        print("panel access patch applied")
+        print("Zugriffsregel für die Oberfläche angepasst")
     path.write_text(new_text, encoding="utf-8")
 PY
 
@@ -135,7 +135,7 @@ marker = "HA_ADDON_CODEX_PATCH"
 try:
     text = path.read_text(encoding="utf-8")
 except OSError as error:
-    print("codex patch skipped:", error)
+    print("Codex-Anpassung übersprungen:", error)
 else:
     old = "        from codex_backend import executable\n"
     new = (
@@ -145,12 +145,12 @@ else:
         "            except (RuntimeError,OSError):raise ValueError('Codex CLI ist in diesem Add-on nicht installiert.') from None\n"
     )
     if marker in text:
-        print("codex patch already present")
+        print("Codex-Anpassung bereits vorhanden")
     elif old in text:
         path.write_text(text.replace(old, new, 1), encoding="utf-8")
-        print("codex patch applied")
+        print("Codex-Anpassung angewendet")
     else:
-        print("codex patch skipped (upstream code changed)")
+        print("Codex-Anpassung übersprungen (Quellcode wurde geändert)")
 PY
 
 # Keep downloaded speech models across restarts and add-on updates.
@@ -265,7 +265,7 @@ try:
     print("TLS-Prüfung erfolgreich:", result.get("host_count", 0), "Dienste")
 except Exception as error:
     code = getattr(error, "code", None) or type(error).__name__
-    print("TLS-Prüfung fehlgeschlagen:", code)
+    labels = {"tls_bundle_required": "Zertifikatsbundle fehlt", "invalid_tls_material": "Zertifikatsdaten sind ungültig", "tls_expired_or_not_yet_valid": "Zertifikat ist abgelaufen oder noch nicht gültig", "s3_certificate_name_mismatch": "Zertifikat passt nicht zum Google-Dienstnamen"}\n    print("TLS-Prüfung fehlgeschlagen:", labels.get(code, code))
     raise SystemExit(2)
 PY
 then
