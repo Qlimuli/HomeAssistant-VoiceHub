@@ -326,3 +326,70 @@ def status():
     except Exception as error:
         # Never disclose credentials, request headers, or raw exception text.
         return {"connected": False, "message": str(error) if isinstance(error, (RuntimeError, ValueError)) else "Home Assistant ist nicht erreichbar."}
+
+
+def areas():
+    floors, rows = _websocket_commands([
+        ("config/floor_registry/list", {}),
+        ("config/area_registry/list", {}),
+    ])
+    if not isinstance(floors, list) or not isinstance(rows, list):
+        raise RuntimeError("Home-Assistant-Bereichsregister ist unvollständig.")
+    floor_names = {item.get("floor_id"): item.get("name") for item in floors if isinstance(item, dict)}
+    result = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("area_id"), str):
+            continue
+        result.append({"id": row["area_id"], "name": row.get("name") or row["area_id"],
+                       "aliases": row.get("aliases") or [], "floor_id": row.get("floor_id"),
+                       "floor": floor_names.get(row.get("floor_id"))})
+    return sorted(result, key=lambda item: item["name"].casefold())
+
+def save_area_aliases(area_id, aliases, expected=None):
+    if not isinstance(area_id, str) or not area_id or not isinstance(aliases, list) or len(aliases) > 30:
+        raise ValueError("Ungültige Raum-Aliase.")
+    if any(not isinstance(value, str) or not 1 <= len(value.strip()) <= 80 or any(ord(c) < 32 for c in value) for value in aliases):
+        raise ValueError("Jeder Alias muss 1 bis 80 gültige Zeichen enthalten.")
+    aliases = list(dict.fromkeys(value.strip() for value in aliases))
+    before = next((item for item in areas() if item["id"] == area_id), None)
+    if before is None:
+        raise ValueError("Der Home-Assistant-Raum existiert nicht mehr.")
+    if expected is not None and sorted(expected) != sorted(before["aliases"]):
+        raise ValueError("Die Raum-Aliase wurden in Home Assistant geändert. Bitte neu laden.")
+    if sorted(before["aliases"]) == sorted(aliases):
+        return {"area": before, "changed": False}
+    _websocket_commands([("config/area_registry/update", {"area_id": area_id, "aliases": aliases})])
+    after = next((item for item in areas() if item["id"] == area_id), None)
+    if after is None or sorted(after["aliases"]) != sorted(aliases):
+        raise RuntimeError("Home Assistant hat die Raum-Aliase nicht bestätigt.")
+    return {"area": after, "changed": True}
+
+def save_area_name(area_id, name, expected_name=None):
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or any(ord(c) < 32 for c in name):
+        raise ValueError("Der Raumname muss 1 bis 80 gültige Zeichen enthalten.")
+    name = name.strip()
+    before = areas()
+    if area_id is None:
+        if expected_name is not None:
+            raise ValueError("Ungültige Anfrage zum Erstellen eines Raums.")
+        if any(item["name"].casefold() == name.casefold() for item in before):
+            raise ValueError("Ein Raum mit diesem Namen existiert bereits.")
+        _websocket_commands([("config/area_registry/create", {"name": name})])
+        after = areas()
+        created = [item for item in after if item["name"] == name and item["id"] not in {old["id"] for old in before}]
+        if len(created) != 1:
+            raise RuntimeError("Der neue Raum wurde nicht eindeutig bestätigt.")
+        return {"area": created[0], "areas": after, "changed": True}
+    old = next((item for item in before if item["id"] == area_id), None)
+    if old is None or old["name"] != expected_name:
+        raise ValueError("Der Raumname wurde in Home Assistant geändert. Bitte neu laden.")
+    if any(item["name"].casefold() == name.casefold() and item["id"] != area_id for item in before):
+        raise ValueError("Ein anderer Raum hat bereits diesen Namen.")
+    if old["name"] == name:
+        return {"area": old, "areas": before, "changed": False}
+    _websocket_commands([("config/area_registry/update", {"area_id": area_id, "name": name})])
+    after = areas()
+    updated = next((item for item in after if item["id"] == area_id and item["name"] == name), None)
+    if updated is None:
+        raise RuntimeError("Home Assistant hat die neue Raumbezeichnung nicht bestätigt.")
+    return {"area": updated, "areas": after, "changed": True}
