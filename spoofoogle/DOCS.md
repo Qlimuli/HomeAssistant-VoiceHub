@@ -1,4 +1,4 @@
-# Home Assistant Voice Hub 0.9.8
+# Home Assistant Voice Hub 0.9.10
 
 ## Open the interface
 
@@ -52,6 +52,12 @@ This policy does not disable vendor cloud connections already configured directl
 **IPv6:** IPv6 WAN isolation is not yet implemented or verified by the inherited speaker network manager. A speaker that still has IPv6 Internet access may retain a Google Cloud route. Until IPv6 is disabled for these speakers or blocked at the router/VLAN and independently verified, Voice Hub must not be treated as a guaranteed complete cloud bypass. The dashboard warns about this condition.
 
 The Google Home firmware wake phrase **Hey Google** remains required. An ordinary Google Home Mini/Nest Mini does not expose its continuously captured raw microphone stream to this add-on. A custom wake word therefore cannot be installed on that microphone path. Custom wake-word detection requires a separate compatible local microphone/satellite.
+
+## Protokoll- und Verbindungsprüfung
+
+Unter **Übersicht → Protokoll- und Verbindungsprüfung** kann die Protokollierung manuell geprüft werden. Der Check kontrolliert den Heartbeat der Geräteverwaltung sowie Sprachverlauf, nativen Sprachtransport, STT-Diagnose und vorhandene Lautsprecher-Transportprotokolle. Fehlende Dateien sind nicht automatisch ein Fehler: Ein Transportprotokoll wird erst nach einem gestarteten Lautsprechertest angelegt.
+
+Auf den Lautsprecherkarten werden zusätzlich die gezählten lokalen S3-Audioanfragen, eingereichten Antworten sowie die Zeitpunkte der letzten Ereignisse angezeigt. Ein aktiver Prozess allein gilt weiterhin nicht als bestätigter Sprachpfad.
 
 ## Watchdog and history
 
