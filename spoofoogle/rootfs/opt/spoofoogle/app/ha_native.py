@@ -266,7 +266,13 @@ def apply_voice_assistant_policy(entity_ids=None):
     """Make HA Assist the only HA voice assistant allowed to see Voice Hub devices."""
     catalog = _catalog()
     all_ids = sorted({item["entity_id"] for item in catalog})
-    allowed = sorted(set(_load_permissions()["entity_ids"] if entity_ids is None else entity_ids))
+    if entity_ids is None:
+        stored = _load_permissions()["entity_ids"]
+        allowed = sorted(set(stored) & set(all_ids))
+        if allowed != sorted(set(stored)):
+            _write_permissions({"entity_ids": allowed, "updated_at": int(time.time())})
+    else:
+        allowed = sorted(set(entity_ids))
     if not set(allowed).issubset(set(all_ids)):
         raise ValueError("Die Freigabeliste enthält nicht mehr vorhandene Entitäten.")
     exposure_rows = _websocket_commands([("homeassistant/expose_entity/list", {})])[0]
