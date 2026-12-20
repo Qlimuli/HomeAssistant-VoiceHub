@@ -81,39 +81,51 @@ def save(root, rows):
     pending.replace(path)
     return {"commands": rows, "count": len(rows)}
 
-def _watchdog_result(ok, message):
+def _record(root, question, status, response, target=None):
     try:
-        from voice_watchdog import record_execution
-        record_execution(ok, message)
+        from voice_audit import record
+        record(root, question, status=status, response=response,
+               targets=[target] if target else [], route="direct_phrase")
     except Exception:
         pass
+    try:
+        from voice_watchdog import record_execution
+        record_execution(status == "success", response)
+    except Exception:
+        pass
+
 
 def handle(question, root):
     spoken = _norm(question)
     if not spoken:
         return None
-    matches = [row for row in load(root) if row["enabled"] and _norm(row["phrase"]) == spoken]
+    try:
+        matches = [row for row in load(root) if row["enabled"] and _norm(row["phrase"]) == spoken]
+    except (OSError, ValueError):
+        _record(root, question, "error", "Die Direktbefehls-Konfiguration ist fehlerhaft.")
+        return "Die Direktbefehls-Konfiguration ist fehlerhaft. Es wurde kein Gerät gesteuert."
     if not matches:
         return None
     if len(matches) != 1:
         message = "Der Direktbefehl ist nicht eindeutig konfiguriert."
-        _watchdog_result(False, message)
+        _record(root, question, "blocked", message)
         return message
     row = matches[0]
+    target = {"entity_id": row["entity_id"], "service": row["service"]}
     from ha_native import call_service, _load_permissions
     if row["entity_id"] not in _load_permissions()["entity_ids"]:
         message = "Das Gerät ist nicht mehr freigegeben. Der Befehl wurde nicht ausgeführt."
-        _watchdog_result(False, message)
+        _record(root, question, "blocked", message, target)
         return message
     try:
         call_service({"entity_id": row["entity_id"], "service": row["service"], "service_data": {}})
     except PermissionError:
         message = "Das Gerät ist nicht freigegeben. Der Befehl wurde nicht ausgeführt."
-        _watchdog_result(False, message)
+        _record(root, question, "blocked", message, target)
         return message
-    except (ValueError, RuntimeError):
+    except (ValueError, RuntimeError) as error:
         message = "Home Assistant konnte den Direktbefehl nicht sicher ausführen."
-        _watchdog_result(False, message)
+        _record(root, question, "error", message + " (" + type(error).__name__ + ")", target)
         return message
-    _watchdog_result(True, "Befehl ausgeführt.")
+    _record(root, question, "success", "Befehl ausgeführt.", target)
     return "Befehl ausgeführt."
