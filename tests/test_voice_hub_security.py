@@ -147,14 +147,18 @@ class VoiceHubSecurityTests(unittest.TestCase):
         from types import SimpleNamespace
         import voice_tool_policy
         readonly = SimpleNamespace(name="ha_get_state", annotations=SimpleNamespace(readOnlyHint=True))
+        known_without_hint = SimpleNamespace(name="ha_search", annotations=None)
         writer = SimpleNamespace(name="ha_remove_device", annotations=SimpleNamespace(readOnlyHint=False))
         unknown = SimpleNamespace(name="custom_tool", annotations=None)
         service_writer = SimpleNamespace(name="ha_call_service", annotations=SimpleNamespace(readOnlyHint=True))
         self.assertTrue(voice_tool_policy.allow_tool(readonly))
+        self.assertTrue(voice_tool_policy.allow_tool(known_without_hint))
         self.assertFalse(voice_tool_policy.allow_tool(writer))
         self.assertFalse(voice_tool_policy.allow_tool(unknown))
         self.assertFalse(voice_tool_policy.allow_tool(service_writer))
-        self.assertEqual(voice_tool_policy.filter_tools([readonly, writer, unknown, service_writer]), [readonly])
+        self.assertEqual(voice_tool_policy.filter_tools(
+            [readonly, known_without_hint, writer, unknown, service_writer]
+        ), [readonly, known_without_hint])
         self.assertFalse(voice_tool_policy.allow_call("ha_call_service", service_writer))
 
     def test_general_ai_backend_overlay_hides_service_write_tool(self):
@@ -180,6 +184,20 @@ class VoiceHubSecurityTests(unittest.TestCase):
             router.ensure_policy()
             router.ensure_policy()
         self.assertEqual(verify.call_count, 2)
+
+
+    def test_local_media_controls_use_only_native_allowlist_checked_ha_helpers(self):
+        source = (APP / "local_music.py").read_text(encoding="utf-8")
+        self.assertIn("from ha_native import authorized_entity_state, call_service, music_assistant_call", source)
+        self.assertNotIn("ha_call_service", source)
+        self.assertNotIn("entity_state(entity)", source)
+
+    def test_primary_speaker_history_is_not_mislabeled_as_managed_worker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "spoofoogle" / "app"
+            root.mkdir(parents=True)
+            result = voice_audit._speaker(root)
+        self.assertEqual(result["key"], "primary")
 
 
 if __name__ == "__main__":
