@@ -30,10 +30,8 @@ options:
   speech_language: de
   whisper_model: base
   log_level: info
-  allow_legacy_tls_bootstrap: false
 schema:
   speech_language: list(en|pl|de|fr|es|it|nl)
   whisper_model: list(tiny|base|small|medium)
   panel_password: password?
   log_level: list(trace|debug|info|warning|error)
-  allow_legacy_tls_bootstrap: bool
