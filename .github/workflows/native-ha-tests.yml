@@ -32,6 +32,20 @@ jobs:
       - name: Run ingress access tests
         run: |
           python -m unittest discover -s tests -p 'test_panel_ingress.py' -v
+      - name: Verify startup and diagnostics wiring
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          startup = Path("spoofoogle/rootfs/run.sh").read_text(encoding="utf-8")
+          panel = Path("spoofoogle/rootfs/opt/spoofoogle/app/panel_server.py").read_text(encoding="utf-8")
+          html = Path("spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.html").read_text(encoding="utf-8")
+          js = Path("spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.js").read_text(encoding="utf-8")
+          assert startup.index("PYTHON=/opt/spoofoogle/.venv/bin/python") < startup.index('if [[ ! -x "${PYTHON}" ]]')
+          assert "setup_tls import" not in startup
+          assert "ensure(root, automatic=True)" in startup
+          assert "api/diagnostics/logs" in panel
+          assert "check-diagnostics" in html and "checkDiagnostics" in js
+          PY
       - name: Check shell startup script
         run: |
           bash -n spoofoogle/rootfs/run.sh
