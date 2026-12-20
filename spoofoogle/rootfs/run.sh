@@ -2,7 +2,7 @@
 set -uo pipefail
 
 echo "[spoofoogle] 0.9.11 startet ($(python3 --version 2>&1))"
-cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle missing"; sleep infinity; }
+cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle fehlt"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
 export HOME=/data/spoofoogle
@@ -184,24 +184,24 @@ export HF_HUB_DISABLE_TELEMETRY=1
   PIPER_VOICE=$(${PYTHON} -I -c "import json;print(json.load(open('/opt/spoofoogle/app/speech_preferences.json')).get('piper_voice',''))" 2>/dev/null || true)
   for attempt in 1 2 3 4 5 6; do
     ok=1
-    echo "[models] attempt ${attempt}: whisper '${WHISPER_MODEL}'"
+    echo "[Sprachmodelle] Versuch ${attempt}: Spracherkennung '${WHISPER_MODEL}'"
     ${PYTHON} app/speech_models.py --whisper "${WHISPER_MODEL}" || ok=0
     if [[ -n "${PIPER_VOICE}" ]]; then
-      echo "[models] attempt ${attempt}: piper voice '${PIPER_VOICE}'"
+      echo "[Sprachmodelle] Versuch ${attempt}: Piper-Stimme '${PIPER_VOICE}'"
       ${PYTHON} app/speech_models.py --piper "${PIPER_VOICE}" || ok=0
     fi
     if [[ ${ok} -eq 1 ]]; then
-      echo "[models] speech models ready"
+      echo "[models] Sprachmodelle bereit"
       break
     fi
     if [[ ${attempt} -eq 6 ]]; then
-      echo "[models] download failed; install models later from the dashboard"
+      echo "[models] Herunterladen fehlgeschlagen; installiere die Sprachmodelle später über die Oberfläche"
       break
     fi
-    echo "[models] download failed, retrying in $((attempt * 20))s"
+    echo "[models] Herunterladen fehlgeschlagen, neuer Versuch in $((attempt * 20))s"
     sleep $((attempt * 20))
   done
-) 2>&1 | sed -u 's/^/[setup] /' &
+) 2>&1 | sed -u 's/^/[Einrichtung] /' &
 
 # Diagnostics: browse Google Cast (mDNS) from inside the container and log what
 # is found, so "no speakers found" can be traced to the network vs. the panel.
@@ -212,7 +212,7 @@ import socket, time
 try:
     from zeroconf import ServiceBrowser, Zeroconf
 except Exception as error:
-    print("mdns probe: zeroconf not importable:", error); raise SystemExit
+    print("mdns probe: Zeroconf-Bibliothek nicht verfügbar:", error); raise SystemExit
 found = {}
 class Listener:
     def add_service(self, zc, type_, name):
@@ -228,10 +228,10 @@ try:
     time.sleep(12)
     zc.close()
 except Exception as error:
-    print("mdns probe: error:", repr(error)); raise SystemExit
-print("mdns probe: host", socket.gethostname(), "- _googlecast._tcp devices found:", len(found))
+    print("mDNS-Prüfung: Fehler:", repr(error)); raise SystemExit
+print("mDNS-Prüfung: Host", socket.gethostname(), "- _googlecast._tcp-Geräte gefunden:", len(found))
 for name, (addrs, fn, md, ve) in sorted(found.items()):
-    print("mdns probe:  ", fn or name, md, addrs, "ve=" + ve)
+    print("mDNS-Gerät: ", fn or name, md, addrs, "ve=" + ve)
 PY
 ) 2>&1 | sed -u 's/^/[mdns-probe] /' &
 
@@ -264,7 +264,7 @@ then
   "${PYTHON}" -u -B device_manager.py 2>&1 | sed -u 's/^/[Geräteverwaltung] /' &
 else
   echo "[spoofoogle] FEHLER: Lautsprecherverwaltung deaktiviert – TLS-Zertifikatsbundle fehlt oder ist ungültig."
-  echo "[spoofoogle] HINWEIS: Bitte im Voice Hub unter Einrichtung → TLS ein gültiges Zertifikatsbundle bereitstellen."
+  echo "[spoofoogle] HINWEIS: Die TLS-Zertifikate fehlen. Eine sichere automatische Erstellung ist derzeit nicht verfügbar; die alte Zertifikatskette darf aus Sicherheitsgründen nicht verwendet werden."
   echo "[spoofoogle] SICHERHEIT: Der Legacy-Bootstrap mit widerrufenem Zwischenzertifikat bleibt standardmäßig deaktiviert."
 fi
 "${PYTHON}" - <<PY
@@ -289,7 +289,7 @@ import urllib.request
 
 token = os.environ.get("SUPERVISOR_TOKEN", "").strip()
 if not token:
-    print("SUPERVISOR_TOKEN is missing", file=sys.stderr)
+    print("SUPERVISOR_TOKEN fehlt", file=sys.stderr)
     raise SystemExit(2)
 request = urllib.request.Request(
     "http://supervisor/addons/self/info",
@@ -302,17 +302,17 @@ try:
     data = payload.get("data", payload)
     port = data.get("ingress_port")
     if type(port) is not int or not 1 <= port <= 65535:
-        raise ValueError("Supervisor returned no valid ingress_port")
+        raise ValueError("Supervisor hat keinen gültigen Ingress-Port geliefert")
     print(port)
 except Exception as error:
-    print("Cannot resolve Ingress port:", type(error).__name__, file=sys.stderr)
+    print("Ingress-Port konnte nicht ermittelt werden:", type(error).__name__, file=sys.stderr)
     raise SystemExit(2)
 PY
 )
 if [[ ! "${INGRESS_PORT}" =~ ^[0-9]{1,5}$ ]] || (( INGRESS_PORT < 1 || INGRESS_PORT > 65535 )); then
-  echo "[spoofoogle] FATAL: Supervisor did not provide a valid Ingress port; refusing to expose a fallback LAN port"
+  echo "[spoofoogle] FEHLER: Supervisor hat keinen gültigen Ingress-Port geliefert; es wird kein Ersatz-Port im LAN geöffnet"
   exit 1
 fi
 
-echo "[spoofoogle] Voice Hub Ingress lauscht auf 0.0.0.0:${INGRESS_PORT}"
+echo "[spoofoogle] Voice-Hub-Ingress lauscht auf 0.0.0.0:${INGRESS_PORT}"
 exec ${PYTHON} -u -B panel_server.py --host 0.0.0.0 --port "${INGRESS_PORT}"
