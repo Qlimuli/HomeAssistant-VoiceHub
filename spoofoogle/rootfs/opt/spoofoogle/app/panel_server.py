@@ -133,11 +133,9 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:return self.reply(500,{'error':'Nie udało się przygotować raportu diagnostycznego.'})
             if path=='/api/areas':
                 try:
-                    from speaker_setup import mcp_configured,ERRORS
-                    if not mcp_configured(self.server.root):return self.reply(409,{'error':ERRORS['ha_mcp_missing'],'code':'ha_mcp_missing'})
                     from panel_areas import areas
                     return self.reply(200,{'areas':areas()})
-                except Exception:return self.reply(502,{'error':'Nie można odczytać pomieszczeń HA. Sprawdź połączenie MCP.'})
+                except Exception:return self.reply(502,{'error':'Home-Assistant-Räume konnten nicht gelesen werden. Prüfe die Supervisor-API.'})
             return self.reply(404,{'error':'Nieznany endpoint.'})
         if path=='/ha-native':
             if not self.authenticated():return self.reply(401,{'error':'Zuerst im Spoofoogle-Dashboard anmelden.'})
