@@ -374,10 +374,6 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:return self.reply(500,{'error':'Vorbereitung konnte nicht gestartet werden.'})
         if path=='/api/setup/tls/prepare':
             return self.reply(409,{'error':'Die automatische TLS-Erstellung ist dauerhaft gesperrt: Der Upstream-Mechanismus verwendet einen kompromittierten privaten CA-Schlüssel.','code':'unsafe_legacy_tls_bootstrap'})
-            except TLSSetupError as error:
-                from speaker_setup import ERRORS
-                return self.reply(400,{'error':ERRORS.get(error.code,'Dienstzertifikate konnten nicht vorbereitet werden.'),'code':error.code})
-            except Exception:return self.reply(500,{'error':'Dienstzertifikate konnten nicht vorbereitet werden.'})
         if path=='/api/setup/tls':
             try:
                 from setup_tls import import_bundle,TLSSetupError
