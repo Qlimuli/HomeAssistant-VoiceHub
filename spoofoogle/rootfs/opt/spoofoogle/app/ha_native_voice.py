@@ -56,6 +56,29 @@ def _parse(text):
     return {"target": value, "room": room, "action": action}
 
 
+def _speaker_area(root, catalog):
+    """Derive the source speaker room from its HA Cast device ID."""
+    try:
+        from pathlib import Path
+        import json
+        policy = json.loads((Path(root) / "ha_local_assist.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, TypeError):
+        return None
+    device_id = policy.get("device_id") if isinstance(policy, dict) else None
+    if not isinstance(device_id, str) or not re.fullmatch(r"[a-f0-9]{32}", device_id):
+        return None
+    matches = {
+        (_norm(item.get("area", "")), item.get("area_id"))
+        for item in catalog
+        if item.get("device_id") == device_id and item.get("area_id")
+        and item.get("area") and item.get("area") != "Nicht zugeordnet"
+    }
+    if len(matches) != 1:
+        return None
+    room, _area_id = next(iter(matches))
+    return room or None
+
+
 def _record(root, question, status, response, targets=None):
     try:
         from voice_audit import record
@@ -84,6 +107,10 @@ def handle(question, root=None):
 
     target, room = parsed["target"], parsed["room"]
     domain_hint = GENERIC.get(target)
+    # Explicitly spoken room takes precedence. Otherwise use this worker's
+    # bound Google Home Cast device area; never guess across the whole house.
+    if room is None:
+        room = _speaker_area(root, catalog)
     candidates = []
     for item in catalog:
         domain = item["domain"]
