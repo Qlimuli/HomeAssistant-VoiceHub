@@ -7,8 +7,6 @@ import threading
 import time
 
 from speech_system_messages import message as system_message
-from speech_languages import selected
-from privacy import metric, transcript_diagnostic
 
 ROOT = Path(__file__).resolve().parent
 NATIVE_AGENT = "conversation.home_assistant"
@@ -126,6 +124,7 @@ class Router:
             if policy.get("enabled", True) is False:
                 return
             from ha_native import _websocket_commands
+            from speech_languages import selected
             _websocket_commands([("conversation/prepare", {
                 "language": policy.get("language", selected(root)),
                 "agent_id": NATIVE_AGENT,
@@ -154,6 +153,7 @@ class Router:
             return "Die lokale Home-Assistant-Steuerung ist falsch konfiguriert."
         if policy.get("agent_id", NATIVE_AGENT) != NATIVE_AGENT:
             return "Der lokale Sprachpfad darf nur den Home-Assistant-Konversationsagenten verwenden."
+        from speech_languages import selected
         language = policy.get("language", selected(root))
         if not isinstance(language, str) or not re.fullmatch(r"[a-z]{2}(?:-[A-Za-z]{2})?", language):
             return "Die Spracheinstellung für Home Assistant ist ungültig."
@@ -241,6 +241,7 @@ class Router:
                 elapsed = round(time.monotonic() - started, 3)
                 logging.info("[ha-local] route=%s response_type=%s elapsed_seconds=%s", route, response_type, elapsed)
                 try:
+                    from privacy import metric
                     metric(root, "local_ha", {
                         "route": route,
                         "response_type": response_type if response_type in ("action_done", "query_answer", "error") else None,
@@ -252,6 +253,7 @@ class Router:
                 except OSError:
                     pass
                 try:
+                    from privacy import transcript_diagnostic
                     transcript_diagnostic(root, question, {
                         "route": route, "response_type": response_type,
                         "error_code": error_code, "elapsed_seconds": elapsed,
