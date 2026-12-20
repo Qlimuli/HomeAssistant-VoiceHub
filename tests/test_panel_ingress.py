@@ -1,11 +1,16 @@
 import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
+from types import SimpleNamespace, ModuleType
 
 APP = Path(__file__).resolve().parents[1] / "spoofoogle/rootfs/opt/spoofoogle/app"
 sys.path.insert(0, str(APP))
 
+panel_data = ModuleType("panel_data")
+panel_data.ROOT = Path("/tmp/voice-hub-test")
+panel_data.atomic_json = lambda *args, **kwargs: None
+panel_data.read_json = lambda *args, **kwargs: {}
+sys.modules.setdefault("panel_data", panel_data)
 from panel_server import Handler
 
 
