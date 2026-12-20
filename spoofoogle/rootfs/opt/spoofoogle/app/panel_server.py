@@ -79,6 +79,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,{'version':version(self.server.root.parent),'ready':True})
         if path.startswith('/api/'):
             if not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
+            if path=='/api/voice-commands':
+                try:
+                    from voice_commands import load
+                    from ha_native import snapshot
+                    return self.reply(200,{'commands':load(self.server.root),'entities':snapshot()['entities']})
+                except Exception:return self.reply(503,{'error':'Direktbefehle oder Home-Assistant-Geräte konnten nicht geladen werden.'})
             if path=='/api/ha-native':
                 try:
                     from ha_native import snapshot
@@ -137,6 +143,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200,{'areas':areas()})
                 except Exception:return self.reply(502,{'error':'Home-Assistant-Räume konnten nicht gelesen werden. Prüfe die Supervisor-API.'})
             return self.reply(404,{'error':'Nieznany endpoint.'})
+        if path=='/voice-commands':
+            if not self.authenticated():return self.reply(401,{'error':'Zuerst im Spoofoogle-Dashboard anmelden.'})
+            return self.reply(200,(STATIC/'voice-commands.html').read_bytes(),'text/html; charset=utf-8')
+        if path=='/voice-commands.js':
+            if not self.authenticated():return self.reply(401,{'error':'Zuerst im Spoofoogle-Dashboard anmelden.'})
+            return self.reply(200,(STATIC/'voice-commands.js').read_bytes(),'application/javascript; charset=utf-8')
         if path=='/ha-native':
             if not self.authenticated():return self.reply(401,{'error':'Zuerst im Spoofoogle-Dashboard anmelden.'})
             return self.reply(200,(STATIC/'ha-native.html').read_bytes(),'text/html; charset=utf-8')
@@ -174,6 +186,13 @@ class Handler(BaseHTTPRequestHandler):
             from release_updates import public_state as update_state
             if update_state(self.server.root.parent)['busy']:
                 return self.reply(409,{'error':'Aktualizacja już trwa.','code':'update_busy'})
+        if path=='/api/voice-commands':
+            try:
+                if set(data)!={'commands'}:raise ValueError('Ungültige Direktbefehl-Daten.')
+                from voice_commands import save
+                return self.reply(200,save(self.server.root,data['commands']))
+            except ValueError as error:return self.reply(400,{'error':str(error)})
+            except Exception:return self.reply(503,{'error':'Direktbefehle konnten nicht gespeichert werden.'})
         if path=='/api/ha-native/permissions':
             try:
                 from ha_native import save_permissions
