@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-echo "[spoofoogle] 0.9.9 startet ($(python3 --version 2>&1))"
+echo "[spoofoogle] 0.9.10 startet ($(python3 --version 2>&1))"
 cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle missing"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
 export HOME=/data/spoofoogle
 export PYTHONDONTWRITEBYTECODE=1
+
+# Always use the virtual environment created in the image. Set this before
+# the first Python check; an unset PYTHON previously caused startup failures.
+PYTHON=/opt/spoofoogle/.venv/bin/python
+if [[ ! -x "${PYTHON}" ]]; then
+  echo "[spoofoogle] FEHLER: Python-Umgebung fehlt: ${PYTHON}"
+  echo "[spoofoogle] FEHLER: Add-on-Image neu bauen; ein einfacher Neustart reicht nicht."
+  exit 1
+fi
+export PYTHON
 
 SPEECH_LANG=de
 WHISPER_MODEL=base
@@ -32,12 +42,7 @@ if [[ ${#PANEL_PASSWORD} -lt 12 || "${PANEL_PASSWORD}" == "spoofoogle-local" ]];
 fi
 export SPOOFOOGLE_PANEL_PASSWORD="${PANEL_PASSWORD}"
 
-if [[ ! -x ${PYTHON} ]]; then
-  echo "[spoofoogle] FEHLER: Python-Umgebung fehlt. Das Add-on-Image ist unvollständig; bitte Add-on neu erstellen (nicht nur neu starten)."
-  exit 1
-fi
-PYTHON=${PYTHON}
-if ! "${PYTHON}" -c "import sys; assert sys.version_info >= (3, 12)" >/dev/null 2>&1; then
+if ! "${PYTHON}" -c "import sys; assert sys.version_info >= (3, 12); import cryptography, zeroconf" >/dev/null 2>&1; then
   echo "[spoofoogle] FEHLER: Python-Umgebung ist beschädigt oder zu alt."
   exit 1
 fi
@@ -232,7 +237,7 @@ cd /opt/spoofoogle/app
 # The upstream device worker requires a validated TLS bundle. Previously the
 # manager started unconditionally and each speaker worker crashed with
 # FileNotFoundError when assets/certs/leaf_chain_new3.pem was absent.
-echo "[spoofoogle] Prüfe TLS-Zertifikate für den Lautsprechertransport"
+echo "[spoofoogle] Prüfe TLS-Zertifikate und Python-Abhängigkeiten für den Lautsprechertransport"
 if timeout 120 "${PYTHON}" - <<'PY'
 from pathlib import Path
 from setup_tls import ensure
