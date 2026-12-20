@@ -12,7 +12,7 @@ SUPPORTED = {
     "input_boolean": {"turn_on", "turn_off", "toggle"},
     "fan": {"turn_on", "turn_off", "toggle"},
     "cover": {"open_cover", "close_cover", "stop_cover"},
-    "media_player": {"turn_on", "turn_off", "media_play", "media_pause", "media_play_pause", "volume_up", "volume_down"},
+    "media_player": {"turn_on", "turn_off", "media_play", "media_pause", "media_stop", "media_play_pause", "volume_up", "volume_down"},
     "vacuum": {"start", "stop", "pause", "return_to_base"},
     "lock": {"lock", "unlock"},
 }
