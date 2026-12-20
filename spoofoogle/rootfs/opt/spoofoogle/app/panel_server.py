@@ -170,7 +170,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():return self.reply(403,{'error':'Dostęp tylko z sieci lokalnej.'})
         origin=self.headers.get('Origin')
-        if self.headers.get('X-Mini-Panel')!='1' or (origin and origin!='http://'+self.headers.get('Host')):
+        if self.headers.get('X-Mini-Panel')!='1' or (not self.ingress_request() and origin and origin!='http://'+self.headers.get('Host')):
             return self.reply(403,{'error':'Nieprawidłowe źródło żądania.'})
         path=urlsplit(self.path).path
         if path=='/api/setup/tls' and not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
