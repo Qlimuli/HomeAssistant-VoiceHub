@@ -87,9 +87,9 @@ def handle(question, root):
         return answer
 
     try:
-        from ha_native import entity_state, call_service, music_assistant_call
+        from ha_native import authorized_entity_state, call_service, music_assistant_call
         if action is not None:
-            current = entity_state(entity)
+            current = authorized_entity_state(entity)
             before = current.get("state")
             if before in ("unavailable", "unknown") or before is None:
                 return finish(say("control_unavailable"), "error")
@@ -97,7 +97,7 @@ def handle(question, root):
                 return finish(say("inactive"), "query")
             service_name = "media_stop" if action == "stop" else "media_pause"
             call_service({"entity_id": entity, "service": service_name, "service_data": {}})
-            after = entity_state(entity).get("state")
+            after = authorized_entity_state(entity).get("state")
             if (action == "stop" and after in ("idle", "off", "paused")) or (action == "pause" and after == "paused"):
                 return finish(say("stopped" if action == "stop" else "paused"), "success")
             return finish(say("control_unconfirmed"), "error")
