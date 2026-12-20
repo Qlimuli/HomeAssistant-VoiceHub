@@ -20,6 +20,9 @@ jobs:
       - name: Compile custom add-on modules
         run: |
           python -m compileall -q spoofoogle/rootfs/opt/spoofoogle/app
+      - name: Build Home Assistant add-on image
+        run: |
+          docker build --pull --progress=plain --tag homeassistant-voicehub:test spoofoogle
       - name: Run native Home Assistant tests
         run: |
           python -m unittest discover -s tests -p 'test_ha_native.py' -v
