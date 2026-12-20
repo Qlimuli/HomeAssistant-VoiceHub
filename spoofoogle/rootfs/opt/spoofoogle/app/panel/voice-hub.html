@@ -116,7 +116,7 @@ td{font-size:13px}
 <section id="view-overview" class="view">
  <div id="system-status" class="status info">Lade den Systemstatus …</div>
  <div class="metrics">
-  <article class="metric"><div class="metric-label">Home Assistant</div><div id="metric-ha" class="metric-value">–</div><div id="metric-ha-note" class="metric-note">Supervisor API</div></article>
+  <article class="metric"><div class="metric-label">Home Assistant</div><div id="metric-ha" class="metric-value">–</div><div id="metric-ha-note" class="metric-note">Supervisor-Schnittstelle</div></article>
   <article class="metric"><div class="metric-label">Freigegebene Entitäten</div><div id="metric-allowed" class="metric-value">–</div><div id="metric-allowed-note" class="metric-note">Für Assist freigegeben</div></article>
   <article class="metric"><div class="metric-label">Aktive Lautsprecher</div><div id="metric-speakers" class="metric-value">–</div><div class="metric-note">Lokaler Agent + Sprachverbindung</div></article>
   <article class="metric"><div class="metric-label">Protokollierte Sprachbefehle</div><div id="metric-history" class="metric-value">–</div><div class="metric-note">Letzte 120 Einträge</div></article>
@@ -127,7 +127,7 @@ td{font-size:13px}
  <section class="card">
   <div class="card-head"><div><h2>Protokoll- und Verbindungsprüfung</h2><p class="muted">Prüft, ob Sprachverlauf, Transportprotokolle und Geräte-Heartbeat geschrieben werden.</p></div><button id="check-diagnostics" class="secondary" type="button">Jetzt prüfen</button></div>
   <div id="diagnostics-status" class="status info">Noch keine Prüfung ausgeführt.</div>
-  <div id="diagnostics-results" class="entity-list"><div class="empty">Starte die Prüfung, um den Eingang der Lautsprecher- und Sprachprotokolle zu kontrollieren.</div></div>
+  <div id="diagnostics-results" class="entity-list"><div class="empty">Starte die Prüfung, um den Eingang der Lautsprecher- und Sprachprotokolle zu kontrollieren.</div></div><p class="footer-note">Hinweis zur TLS-Sperre: Die bisherige automatische Zertifikatserstellung verwendet einen kompromittierten privaten Zertifikatsschlüssel. Sie ist dauerhaft gesperrt. Ein sicherer Ersatz für den lokalen Google-Mikrofontransport ist noch nicht verfügbar; die lokale Spracherkennung allein bedeutet daher nicht, dass Lautsprecher verbunden sind.</p>
  </section>
  <section class="card"><div class="card-head"><div><h2>Letzte Aktivitäten</h2><button class="secondary" type="button" data-tab-link="history">Gesamten Verlauf ansehen</button></div></div><div id="recent-history"></div></section>
 </section>
@@ -161,7 +161,7 @@ td{font-size:13px}
 
 <section id="view-speakers" class="view" hidden>
  <section class="card">
-  <div class="card-head"><div><h2>Netzwerk für lokale Lautsprecher</h2><p class="muted">Voice Hub braucht das LAN-Interface, die IPv4-Adresse dieses Hosts, das Subnetz und den Router, um Google-Home-Geräte zu finden und ihre S3-Verbindung lokal umzuleiten.</p></div><span id="network-badge" class="chip">Wird geprüft</span></div>
+  <div class="card-head"><div><h2>Netzwerk für lokale Lautsprecher</h2><p class="muted">Voice Hub braucht das LAN-Netzwerkschnittstelle, die IPv4-Adresse dieses Geräts, das Subnetz und den Router, um Google-Home-Geräte zu finden und ihre S3-Verbindung lokal umzuleiten.</p></div><span id="network-badge" class="chip">Wird geprüft</span></div>
   <div id="network-status" class="status info">Netzwerkkonfiguration wird geladen …</div>
   <div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))">
    <label class="field"><span>LAN-Interface</span><input id="network-interface" placeholder="z. B. eth0"></label>
