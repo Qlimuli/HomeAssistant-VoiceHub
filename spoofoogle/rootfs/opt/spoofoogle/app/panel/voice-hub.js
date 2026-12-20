@@ -267,8 +267,9 @@ async function detectNetwork(){
 async function saveNetwork(){
  const button=$("#save-network");button.disabled=true;
  try{
-  const current=model?.environment||await api("api/environment");
-  if(!current.revision)throw new Error("Die bestehende Netzwerkkonfiguration konnte nicht gelesen werden.");
+  let current=model?.environment;
+  if(!current?.revision)current=await api("api/environment");
+  if(!current?.revision)throw new Error("Die bestehende Netzwerkkonfiguration konnte nicht gelesen werden.");
   const configuration={
    interface:$("#network-interface").value.trim(),
    local_ip:$("#network-local-ip").value.trim(),
