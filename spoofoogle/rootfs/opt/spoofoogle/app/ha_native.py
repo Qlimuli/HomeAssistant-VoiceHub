@@ -36,10 +36,6 @@ SERVICE_RULES = {
     },
     "lock": {"lock": {}, "unlock": {}},
     "vacuum": {"start": {}, "stop": {}, "pause": {}, "return_to_base": {}},
-    "scene": {"turn_on": {}},
-    "script": {"turn_on": {}},
-    "button": {"press": {}},
-    "input_number": {"set_value": {"value": "number"}},
 }
 
 def _data_dir() -> Path:
@@ -63,7 +59,8 @@ def _request(method: str, path: str, data=None):
         headers={"Authorization": "Bearer " + _token(), "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(request, timeout=TIMEOUT) as response:
             raw = response.read(8_000_001)
     except urllib.error.HTTPError as error:
         raise RuntimeError(f"Home Assistant API antwortet mit HTTP {error.code}.") from None
@@ -227,8 +224,7 @@ def _validate_service(entity, service, service_data):
         raise ValueError("Dieser Dienst ist für den ausgewählten Gerätetyp nicht freigegeben.")
     schema = rules[service]
     if not isinstance(service_data, dict) or set(service_data) != set(schema):
-        if schema or service_data:
-            raise ValueError("Ungültige Parameter für diesen Dienst.")
+        raise ValueError("Ungültige Parameter für diesen Dienst.")
     clean = {}
     for key, kind in schema.items():
         value = service_data[key]
