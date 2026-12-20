@@ -374,6 +374,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:return self.reply(500,{'error':'Nie udało się uruchomić przygotowania.'})
         if path=='/api/setup/tls/prepare':
             try:
+                import os
+                if os.environ.get('ALLOW_LEGACY_TLS_BOOTSTRAP')!='true':
+                    return self.reply(409,{'error':'Automatische TLS-Kompatibilitätsinitialisierung ist aus Sicherheitsgründen deaktiviert. Bitte ein gültiges TLS-Bundle importieren.','code':'legacy_tls_bootstrap_disabled'})
                 from setup_tls import prepare_request,TLSSetupError
                 return self.reply(200,prepare_request(data,self.server.root))
             except TLSSetupError as error:
