@@ -145,8 +145,18 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/state':
                 try:
                     from speaker_panel import snapshot as speaker_snapshot
+                    from ha_native import verify_voice_assistant_policy
                     selection=parse_qs(urlsplit(self.path).query).get('speaker',['all'])[0]
-                    return self.reply(200,speaker_snapshot(self.server.root,selection))
+                    result=speaker_snapshot(self.server.root,selection)
+                    try:
+                        policy=verify_voice_assistant_policy()
+                        result.setdefault('limits',{})['ha_policy_enforced']=bool(policy.get('synchronized'))
+                        result['limits']['ha_policy_status']='synchronized' if policy.get('synchronized') else 'mismatch'
+                    except Exception as error:
+                        result.setdefault('limits',{})['ha_policy_enforced']=False
+                        result['limits']['ha_policy_status']='unavailable'
+                        result['limits']['ha_policy_error']=type(error).__name__
+                    return self.reply(200,result)
                 except ValueError as error:return self.reply(400,{'error':str(error)})
                 except Exception:return self.reply(500,{'error':'Nie udało się odczytać danych panelu.'})
             if path=='/api/codex/auth':
