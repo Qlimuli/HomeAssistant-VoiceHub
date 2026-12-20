@@ -85,6 +85,50 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,{'version':version(self.server.root.parent),'ready':True})
         if path.startswith('/api/'):
             if not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
+            if path=='/api/voice-hub':
+                try:
+                    from ha_native import snapshot as ha_snapshot
+                    from voice_commands import load as load_commands
+                    from voice_audit import recent as recent_history
+                    from voice_watchdog import snapshot as watchdog_snapshot
+                    ha=ha_snapshot()
+                    speakers_data={}
+                    speaker_error=None
+                    try:
+                        from speaker_panel import snapshot as speaker_snapshot
+                        speakers_data=speaker_snapshot(self.server.root,'all')
+                    except Exception as error:
+                        speaker_error=type(error).__name__
+                    speakers=[]
+                    for item in speakers_data.get('speakers',[]) if isinstance(speakers_data,dict) else []:
+                        if not isinstance(item,dict):continue
+                        speakers.append({key:item.get(key) for key in (
+                            'speaker_id','name','room','ip','model','driver','status','status_label',
+                            'profile_ready','agent_available','standalone','actions','health','report',
+                            'resume_on_startup','setup','status_severity'
+                        )})
+                    return self.reply(200,{
+                        'ha':ha,
+                        'commands':load_commands(self.server.root),
+                        'history':recent_history(120),
+                        'watchdog':watchdog_snapshot(),
+                        'speakers':speakers,
+                        'speaker_error':speaker_error,
+                        'device_manager_ready':speakers_data.get('device_manager_ready',False) if isinstance(speakers_data,dict) else False,
+                        'speaker_scan_at':speakers_data.get('last_scan') if isinstance(speakers_data,dict) else None,
+                        'voice_stats':speakers_data.get('stats',{}) if isinstance(speakers_data,dict) else {},
+                    })
+                except Exception as error:
+                    return self.reply(503,{'error':'Voice Hub Status konnte nicht vollständig geladen werden.','detail':type(error).__name__})
+            if path=='/api/voice-history':
+                try:
+                    from voice_audit import recent as recent_history
+                    limit=int(parse_qs(urlsplit(self.path).query).get('limit',['100'])[0])
+                    return self.reply(200,{'history':recent_history(limit)})
+                except (ValueError,TypeError):
+                    return self.reply(400,{'error':'Ungültige Verlaufsbegrenzung.'})
+                except Exception:
+                    return self.reply(503,{'error':'Sprachverlauf konnte nicht geladen werden.'})
             if path=='/api/voice-commands':
                 try:
                     from voice_commands import load
@@ -151,7 +195,13 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:return self.reply(502,{'error':'Home-Assistant-Räume konnten nicht gelesen werden. Prüfe die Supervisor-API.'})
             return self.reply(404,{'error':'Nieznany endpoint.'})
         if path=='/' and self.ingress_request():
-            return self.reply(200,(STATIC/'voice-commands.html').read_bytes(),'text/html; charset=utf-8')
+            return self.reply(200,(STATIC/'voice-hub.html').read_bytes(),'text/html; charset=utf-8')
+        if path=='/voice-hub':
+            if not self.authenticated():return self.reply(401,{'error':'Bitte Home Assistant öffnen und anmelden.'})
+            return self.reply(200,(STATIC/'voice-hub.html').read_bytes(),'text/html; charset=utf-8')
+        if path=='/voice-hub.js':
+            if not self.authenticated():return self.reply(401,{'error':'Bitte Home Assistant öffnen und anmelden.'})
+            return self.reply(200,(STATIC/'voice-hub.js').read_bytes(),'application/javascript; charset=utf-8')
         if path=='/voice-commands':
             if not self.authenticated():return self.reply(401,{'error':'Zuerst im Spoofoogle-Dashboard anmelden.'})
             return self.reply(200,(STATIC/'voice-commands.html').read_bytes(),'text/html; charset=utf-8')
