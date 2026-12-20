@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-echo "[spoofoogle] 0.9.11 startet ($(python3 --version 2>&1))"
+echo "[spoofoogle] 0.9.12 startet ($(python3 --version 2>&1))"
 cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle fehlt"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
@@ -199,7 +199,20 @@ export HF_HUB_DISABLE_TELEMETRY=1
     echo "[models] Herunterladen fehlgeschlagen, neuer Versuch in $((attempt * 20))s"
     sleep $((attempt * 20))
   done
-) 2>&1 | sed -u 's/^/[Einrichtung] /' &
+) 2>&1 | sed -u \
+  -e 's/^/[Einrichtung] /' \
+  -e 's/\[models\]/[Sprachmodelle]/g' \
+  -e 's/whisper/Spracherkennung/g' \
+  -e 's/piper voice/Piper-Sprachstimme/g' \
+  -e 's/speech_language/Sprache/g' \
+  -e 's/whisper_model/Spracherkennungsmodell/g' \
+  -e 's/piper_voice/Sprachausgabestimme/g' \
+  -e 's/configured/eingerichtet/g' \
+  -e 's/downloaded/heruntergeladen/g' \
+  -e 's/"status"/"Status"/g' \
+  -e 's/"ready"/"bereit"/g' \
+  -e 's/"model"/"Modell"/g' \
+  -e 's/"voice_id"/"Stimmenkennung"/g' &
 
 # Diagnostics: browse Google Cast (mDNS) from inside the container and log what
 # is found, so "no speakers found" can be traced to the network vs. the panel.
@@ -262,7 +275,7 @@ then
 else
   echo "[spoofoogle] FEHLER: Lautsprecherverwaltung deaktiviert – TLS-Zertifikatsbundle fehlt oder ist ungültig."
   echo "[spoofoogle] HINWEIS: Die TLS-Zertifikate fehlen. Es gibt derzeit keinen sicheren Weg, die von der Google-Firmware erwartete Zertifikatskette neu auszustellen. Die alte, kompromittierte Zertifikatskette wird nicht erzeugt."
-  echo "[spoofoogle] SICHERHEIT: Der Legacy-Bootstrap mit widerrufenem Zwischenzertifikat bleibt standardmäßig deaktiviert."
+  echo "[spoofoogle] SICHERHEIT: Der unsichere Legacy-Bootstrap mit kompromittiertem CA-Schlüssel ist vollständig gesperrt."
 fi
 "${PYTHON}" - <<PY
 import json,time
