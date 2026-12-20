@@ -43,6 +43,7 @@ class NativeHomeAssistantTests(unittest.TestCase):
 
     def test_allowed_entity_is_checked_against_live_state_and_dispatched(self):
         with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["light.kueche"]}), \
+             patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": True}), \
              patch.object(ha_native, "_request", side_effect=[
                  {"entity_id": "light.kueche", "state": "off"},
                  None,
