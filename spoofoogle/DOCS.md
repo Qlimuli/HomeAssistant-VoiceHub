@@ -66,6 +66,26 @@ The current implementation uses the Home Assistant native conversation agent, no
 
 The user-defined exact-phrase editor can route exact phrases to a particular allowlisted entity and supported service. Normal Home Assistant Assist requests are also processed by the native local conversation route, subject to the same exposed-entity allowlist. Ambiguous or unrecognized device intents are failed closed instead of being sent to the configured general LLM backend as a device-control request.
 
+## Google Assistant Cloud Bridge (ohne Nabu Casa)
+
+Voice Hub enthält unter **Google Assistant Cloud** einen YAML-Generator für die offizielle Home-Assistant-Integration `google_assistant`. Er exportiert ausschließlich die in Voice Hub gespeicherten, unterstützten Entity-Freigaben und übernimmt den HA-Raumnamen als Google-Raumhinweis. `expose_by_default: false` sorgt dafür, dass neue Entitäten nicht automatisch an Google gehen.
+
+Diese Bridge nutzt die native Google-Assistant-Cloud: Die Google-Home-Mikrofone und das Aktivierungswort bleiben erhalten, Google führt Spracherkennung und Assistant-Verarbeitung aus und ruft anschließend Home Assistant auf. **Sie überträgt kein Mikrofon-Audio lokal an Whisper/Piper und ersetzt nicht den Spoofoogle-S3-Mikrofontransport.**
+
+Voraussetzungen für den Betrieb ohne Nabu Casa:
+- Eine öffentlich erreichbare Home-Assistant-URL mit Hostnamen und gültigem TLS-Zertifikat. Die internen URLs `homeassistant.local`, `homeassistant.fritz.box` und `192.168.178.7` sind für Googles Cloud-Aufruf nicht ausreichend.
+- Ein Google-Home-Developer-Console-Projekt mit Cloud-to-Cloud-Integration.
+- Ein Google-Cloud-Servicekonto mit Rolle **Service Account Token Creator**, heruntergeladener JSON-Schlüssel und aktivierter HomeGraph API.
+- Die Datei `SERVICE_ACCOUNT.json` liegt im HA-Konfigurationsordner neben `configuration.yaml`.
+
+Den YAML-Block im Voice-Hub-Tab erzeugen und in `configuration.yaml` übernehmen. Die Google-Developer-Console benötigt:
+- OAuth Client ID: `https://oauth-redirect.googleusercontent.com/r/PROJECT_ID`
+- Authorization URL: `https://DEINE-EXTERNE-HA-DOMAIN/auth/authorize`
+- Token URL: `https://DEINE-EXTERNE-HA-DOMAIN/auth/token`
+- Cloud fulfillment URL: `https://DEINE-EXTERNE-HA-DOMAIN/api/google_assistant`
+
+Nach einem HA-Neustart in der Google-Home-App unter **Works with Google** die Testintegration verknüpfen und Geräte synchronisieren. Die Konfiguration und Zugangsdaten werden nicht vom Add-on gespeichert oder an Voice Hub übertragen.
+
 ## Home Assistant Google Assistant exposure
 
 Voice Hub disables automatic exposure for both the local conversation assistant and Home Assistant's cloud.google_assistant assistant. It clears existing exposure entries and exposes the locally approved entities only to conversation. This changes Home Assistant's global Google Assistant Cloud exposure configuration; it is not limited to one speaker. Do not separately re-expose entities to that HA cloud assistant if you want to keep this policy.
