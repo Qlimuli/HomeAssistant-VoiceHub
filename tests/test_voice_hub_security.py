@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -10,6 +11,9 @@ APP = Path(__file__).resolve().parents[1] / "spoofoogle/rootfs/opt/spoofoogle/ap
 sys.path.insert(0, str(APP))
 
 import ha_native
+_messages = types.ModuleType("speech_system_messages")
+_messages.message = lambda *args, **kwargs: "test message"
+sys.modules.setdefault("speech_system_messages", _messages)
 import ha_local_assist
 import voice_audit
 import voice_watchdog
