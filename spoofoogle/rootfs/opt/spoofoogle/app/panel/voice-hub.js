@@ -218,7 +218,7 @@ function renderHistory(){
   const list=text("div","target-list");
   for(const target of row.targets||[]){
    const label=[target.name||target.entity_id,target.service,target.area].filter(Boolean).join(" · ");
-   list.append(text("div","",label||target.entity_id||"Unbekannt"));
+   list.append(text("div","",((target.result==="failed")?"Nicht ausgeführt: ":"")+ (label||target.entity_id||"Unbekannt")));
    if(target.entity_id)list.append(text("div","entity-id",target.entity_id));
   }
   if(!(row.targets||[]).length)list.append(text("span","muted","Kein Ziel ausgeführt"));
@@ -339,11 +339,17 @@ $("#room-save").addEventListener("click",saveRoom);
 refresh();
 setInterval(async()=>{
  try{
-  const data=await api("api/voice-history?limit=120");
-  if(model)model.history=data.history||[];
-  renderRecentHistory();renderHistory();
-  const watchdog=await api("api/voice-hub");
-  if(model){model.watchdog=watchdog.watchdog;model.ha=watchdog.ha;renderOverview()}
+  const latest=await api("api/voice-hub");
+  if(model){
+   model.history=latest.history||[];
+   model.watchdog=latest.watchdog||model.watchdog;
+   model.ha=latest.ha||model.ha;
+   model.speakers=latest.speakers||[];
+   model.speaker_error=latest.speaker_error||null;
+   model.device_manager_ready=latest.device_manager_ready;
+   model.speaker_scan_at=latest.speaker_scan_at;
+   renderOverview();renderHistory();renderSpeakers();renderDevices();
+  }
  }catch(error){setStatus("Verbindung zum Voice Hub unterbrochen: "+error.message,"bad")}
 },30000);
 })();
