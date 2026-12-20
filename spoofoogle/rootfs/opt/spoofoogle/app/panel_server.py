@@ -127,7 +127,8 @@ class Handler(BaseHTTPRequestHandler):
                         )})
                     return self.reply(200,{
                         'ha':ha,
-                        'commands':commands,\n                        'commands_error':commands_error,
+                        'commands':commands,
+                        'commands_error':commands_error,
                         'history':recent_history(120),
                         'watchdog':watchdog_snapshot(),
                         'speakers':speakers,
