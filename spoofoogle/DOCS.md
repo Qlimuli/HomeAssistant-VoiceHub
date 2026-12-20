@@ -80,6 +80,7 @@ Voraussetzungen für den Betrieb ohne Nabu Casa:
 
 Den YAML-Block im Voice-Hub-Tab erzeugen und in `configuration.yaml` übernehmen. Die Google-Developer-Console benötigt:
 - OAuth Client ID: `https://oauth-redirect.googleusercontent.com/r/PROJECT_ID`
+- Client Secret: beliebiger nicht leerer Wert ohne Sonderzeichen (Home Assistant verwendet ihn nicht).
 - Authorization URL: `https://DEINE-EXTERNE-HA-DOMAIN/auth/authorize`
 - Token URL: `https://DEINE-EXTERNE-HA-DOMAIN/auth/token`
 - Cloud fulfillment URL: `https://DEINE-EXTERNE-HA-DOMAIN/api/google_assistant`
