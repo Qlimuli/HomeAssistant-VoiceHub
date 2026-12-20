@@ -21,11 +21,13 @@ class Headers(dict):
 
 class IngressAccessTests(unittest.TestCase):
     def request(self, peer, headers=None, path="/"):
-        return SimpleNamespace(
+        request = SimpleNamespace(
             client_address=(peer, 12345),
             headers=Headers(headers or {}),
             path=path,
         )
+        request.ingress_request = lambda: Handler.ingress_request(request)
+        return request
 
     def test_supervisor_ingress_with_forwarded_prefix_is_trusted(self):
         request = self.request("172.30.32.2", {
