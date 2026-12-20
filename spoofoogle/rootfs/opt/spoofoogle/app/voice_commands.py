@@ -39,10 +39,10 @@ def _validate(rows):
         if key in phrases:
             raise ValueError("Jeder Sprachsatz muss eindeutig sein.")
         phrases.add(key)
-        if not isinstance(entity, str) or not re.fullmatch(r"[a-z_]+\\.[a-z0-9_]+", entity):
+        if not isinstance(entity, str) or not re.fullmatch(r"[a-z_]+\.[a-z0-9_]+", entity):
             raise ValueError("Ungültige Home-Assistant-Entity-ID.")
         domain = entity.split(".", 1)[0]
-        if service not in SUPPORTED.get(domain, set()):
+        if not isinstance(service, str) or service not in SUPPORTED.get(domain, set()):
             raise ValueError("Dieser Dienst ist für die gewählte Geräteart nicht freigegeben.")
         enabled = row.get("enabled", True)
         area = row.get("area", "")
@@ -75,7 +75,7 @@ def save(root, rows):
     path = _path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     pending = path.with_suffix(".tmp")
-    pending.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    pending.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     pending.chmod(0o600)
     pending.replace(path)
     return {"commands": rows, "count": len(rows)}
