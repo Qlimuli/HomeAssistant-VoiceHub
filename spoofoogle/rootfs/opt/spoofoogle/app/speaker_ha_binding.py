@@ -22,7 +22,7 @@ def bind(profile, root, client=None):
             music = discover(profile["id"], tool)
             if music:
                 binding.update(music)
-    except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+    except (ImportError, OSError, ValueError, RuntimeError, TimeoutError) as error:
         logging.info("[speaker-binding] optional Music Assistant discovery unavailable: %s", type(error).__name__)
 
     path = Path(root) / "device_agent_bindings.json"
