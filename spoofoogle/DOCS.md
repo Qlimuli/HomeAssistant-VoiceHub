@@ -1,13 +1,23 @@
-## Fehlerbehebung: TLS-Bundle fehlt (Version 0.9.11)
+## Fehlerbehebung: fehlende TLS-Zertifikate (Version 0.9.11)
 
-Wenn im Protokoll `tls_bundle_required` erscheint, ist die lokale Google-Home-Transportstrecke absichtlich deaktiviert. Ohne das Zertifikat und den dazugehörigen privaten Schlüssel würde der Geräte-Worker unmittelbar mit `FileNotFoundError` abstürzen. Die Ingress-Oberfläche und die lokalen Sprachmodelle können trotzdem starten; das bedeutet ausdrücklich nicht, dass die Lautsprechersteuerung funktioniert.
+Wenn im Protokoll `tls_bundle_required` erscheint, ist die lokale Google-Home-Mikrofonstrecke nicht verfügbar. mDNS kann Lautsprecher weiterhin finden und Whisper/Piper können bereit sein; beides beweist keine funktionierende Audioverbindung.
 
-1. Öffne **Protokoll- und Verbindungsprüfung**. Dort wird TLS jetzt separat als Voraussetzung angezeigt.
-2. Stelle in der TLS-Einrichtung ein gültiges, zusammengehöriges Zertifikatsbundle bereit. Der Import prüft Zertifikatskette, privaten Schlüssel, Gültigkeit und benötigte Dienstnamen.
-3. Starte das Add-on nach dem Import neu. Erst beim Start wird der Geräte-Manager mit geprüften Zertifikaten gestartet.
-4. Führe anschließend für jeden Lautsprecher **Lokalen Transport testen** aus. Erst eine bestätigte lokale TLS-Verbindung und eine echte Antwort gelten als erfolgreicher Test.
+**Wichtige Sicherheitsanalyse:** Der Upstream-Mechanismus zur automatischen TLS-Erstellung leitet einen privaten Schlüssel aus einem öffentlich bekannten, kompromittierten Zwischenzertifikat ab. Das ist keine sichere Zertifikatserstellung. Der Voice Hub sperrt diesen Mechanismus deshalb sowohl beim Start als auch am Vorbereitungs-Endpunkt dauerhaft. Die frühere Konfigurationsoption wurde entfernt.
 
-**Sicherheitsgrenze:** Die bisherige automatische Kompatibilitätsinitialisierung des Upstream-Projekts beruht auf einem widerrufenen Zwischenzertifikat und einem kompromittierten privaten Schlüssel. Sie ist sowohl beim Start als auch am TLS-Vorbereitungs-Endpunkt standardmäßig gesperrt. Die Option `allow_legacy_tls_bootstrap` ist ein ausdrückliches Risiko-Opt-in und keine empfohlene Reparatur. Ein erfolgreicher Dateicheck allein bestätigt außerdem nicht, dass die Lautsprecher-Firmware die Zertifikatskette akzeptiert.
+Es gibt derzeit keinen sicheren Weg, ein neues Zertifikat für die von der Google-Firmware erwarteten Google-Dienstnamen auszustellen. Ein selbst signiertes Zertifikat oder ein normales Zertifikat für die eigene Home-Assistant-Domain wird von den Lautsprechern nicht als Ersatz akzeptiert. Auch ein manuelles Kopieren der alten Schlüsseldateien wäre keine sichere Reparatur. **Der Google-Mikrofontransport bleibt daher deaktiviert, bis die Transportarchitektur ersetzt wurde.**
+
+### Was weiterhin funktioniert
+
+- mDNS-Erkennung der Google-Cast-Geräte im lokalen Netzwerk.
+- Lokale Sprachmodelle Whisper und Piper.
+- Home-Assistant-Gerätefreigaben, Befehlsverwaltung und Protokolloberfläche.
+- Mit der Integration `FaserF/ha-googlehome` zusätzlich lokale Geräteinformationen, Lautstärke, Wecker, Timer und weitere lokale Lautsprecherfunktionen über die Geräte-API auf Port 8443.
+
+Die Integration `FaserF/ha-googlehome` ersetzt **nicht** den Mikrofon-/S3-Audiotransport des Voice Hub. Sie kann lokale Lautsprecherfunktionen bereitstellen, aber nicht die Google-Home-Mikrofonaufnahme in die lokale Whisper-Pipeline umleiten.
+
+### Nächster technischer Entwicklungsschritt
+
+Für eine sichere vollständige Sprachsteuerung muss der Voice Hub den bisherigen S3/TLS-Man-in-the-Middle-Transport ersetzen. Die lokale Google-Home-Geräte-API eignet sich für Status, Lautstärke, Wecker und Timer; für die Mikrofonaufnahme und Rückgabe von Sprachantworten ist jedoch ein anderer, von der Gerätefirmware unterstützter Audiopfad erforderlich. Bis dieser implementiert und auf echten Lautsprechern getestet ist, darf kein Lautsprecher als verbunden angezeigt werden.
 
 # Home Assistant Voice Hub 0.9.10
 
