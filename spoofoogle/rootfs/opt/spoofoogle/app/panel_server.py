@@ -91,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
             from release_updates import version
             return self.reply(200,{'version':version(self.server.root.parent),'ready':True})
         if path.startswith('/api/'):
-            if not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
+            if not self.authenticated():return self.reply(401,{'error':'Bitte anmelden.'})
             if path=='/api/voice-hub':
                 try:
                     from ha_native import status as ha_status
@@ -310,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('X-Mini-Panel')!='1' or (not self.ingress_request() and origin and origin!='http://'+self.headers.get('Host')):
             return self.reply(403,{'error':'Nieprawidłowe źródło żądania.'})
         path=urlsplit(self.path).path
-        if path=='/api/setup/tls' and not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
+        if path=='/api/setup/tls' and not self.authenticated():return self.reply(401,{'error':'Bitte anmelden.'})
         try:
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=(96000 if path=='/api/setup/tls' else 262144 if path=='/api/settings' else 65536 if path=='/api/voice-commands' else 8192):return self.reply(413,{'error':'Żądanie jest zbyt duże.'})
@@ -325,7 +325,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:return self.reply(429,{'error':str(error)})
             if token is None:return self.reply(401,{'error':'Nieprawidłowe hasło.'})
             return self.reply(200,{'ok':True},cookie=f'mini_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800')
-        if not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
+        if not self.authenticated():return self.reply(401,{'error':'Bitte anmelden.'})
         if path not in ('/api/login','/api/logout'):
             from release_updates import public_state as update_state
             if update_state(self.server.root.parent)['busy']:
@@ -371,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
                 from speaker_setup import api
                 return self.reply(200,api(data,self.server.root))
             except ValueError as error:return self.reply(400,{'error':str(error)})
-            except Exception:return self.reply(500,{'error':'Nie udało się uruchomić przygotowania.'})
+            except Exception:return self.reply(500,{'error':'Vorbereitung konnte nicht gestartet werden.'})
         if path=='/api/setup/tls/prepare':
             try:
                 import os
@@ -381,14 +381,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,prepare_request(data,self.server.root))
             except TLSSetupError as error:
                 from speaker_setup import ERRORS
-                return self.reply(400,{'error':ERRORS.get(error.code,'Nie udało się przygotować certyfikatów usług.'),'code':error.code})
-            except Exception:return self.reply(500,{'error':'Nie udało się przygotować certyfikatów usług.'})
+                return self.reply(400,{'error':ERRORS.get(error.code,'Dienstzertifikate konnten nicht vorbereitet werden.'),'code':error.code})
+            except Exception:return self.reply(500,{'error':'Dienstzertifikate konnten nicht vorbereitet werden.'})
         if path=='/api/setup/tls':
             try:
                 from setup_tls import import_bundle,TLSSetupError
                 return self.reply(200,{'tls':import_bundle(data,self.server.root)})
-            except TLSSetupError as error:return self.reply(400,{'error':{'stop_speakers_before_tls_change':'Wyłącz obsługę głośników przed zmianą wspólnego zestawu TLS.'}.get(error.code,'Zestaw TLS jest niepoprawny lub niekompletny.'),'code':error.code})
-            except Exception:return self.reply(400,{'error':'Nie udało się zweryfikować zestawu TLS.'})
+            except TLSSetupError as error:return self.reply(400,{'error':{'stop_speakers_before_tls_change':'Schalte die Lautsprecherverwaltung aus, bevor du das gemeinsame Zertifikatsbundle änderst.'}.get(error.code,'Das Zertifikatsbundle ist ungültig oder unvollständig.'),'code':error.code})
+            except Exception:return self.reply(400,{'error':'Zertifikatsbundle konnte nicht geprüft werden.'})
         if path=='/api/environment':
             try:
                 from deployment_settings import save
