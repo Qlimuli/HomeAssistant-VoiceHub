@@ -1,6 +1,7 @@
 import sys
 import tempfile
 import unittest
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,7 +51,10 @@ class VoiceCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "app"
             root.mkdir()
-            self.assertIsNone(voice_commands.handle("Licht an", root))
+            data_dir = Path(folder) / "persistent"
+            data_dir.mkdir()
+            with patch.dict(os.environ, {"SPOOFOOGLE_DATA_DIR": str(data_dir)}):
+                self.assertIsNone(voice_commands.handle("Licht an", root))
 
 
 if __name__ == "__main__":
