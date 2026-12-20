@@ -33,7 +33,7 @@ async function api(path,body){
  if(body!==undefined){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body)}
  const response=await fetch(apiUrl(path),options);
  let value={};try{value=await response.json()}catch{}
- if(!response.ok)throw new Error(value.error||("HTTP "+response.status));
+ if(!response.ok)throw new Error(value.error||("Antwortcode "+response.status));
  return value;
 }
 function toast(message,error=false){
@@ -56,7 +56,7 @@ function renderOverview(){
  const ha=model?.ha||{},policy=ha.assist_policy||{},watchdog=model?.watchdog||{};
  const speakers=visibleSpeakers(),active=speakers.filter(activeSpeaker).length;
  $("#metric-ha").textContent=ha.connected?"Verbunden":"Offline";
- $("#metric-ha-note").textContent=ha.connected?(ha.message||"Supervisor API erreichbar"):"Verbindung prüfen";
+ $("#metric-ha-note").textContent=ha.connected?(ha.message||"Supervisor-Schnittstelle erreichbar"):"Verbindung prüfen";
  $("#metric-allowed").textContent=(ha.allowed_count??"–")+"/"+(ha.entities?.length??"–");
  $("#metric-allowed-note").textContent="Entitäten in lokaler Assist-Freigabe";
  $("#metric-speakers").textContent=active+"/"+speakers.length;
@@ -320,7 +320,7 @@ async function checkDiagnostics(){
   });
   if(!transport.length)root.append(text("div","entity-row","Noch keine separaten Lautsprecher-Transportprotokolle gefunden. Starte zuerst einen lokalen Transporttest."));
  }catch(error){
-  status.textContent="Protokollprüfung fehlgeschlagen: "+error.message;status.className="status bad";
+  status.textContent="Verbindungsprüfung fehlgeschlagen: "+error.message;status.className="status bad";
  }finally{button.disabled=false}
 }
 function renderSpeakers(){
@@ -415,7 +415,7 @@ async function refresh(){
   $("#permission-dirty").textContent="Gespeichert";$("#permission-dirty").className="chip ok";
   $("#last-refresh").textContent="Aktualisiert "+new Date().toLocaleTimeString("de-DE");
   renderOverview();renderDevices();renderCommands();renderHistory();renderNetwork();renderSpeakers();
- }catch(error){setStatus("Voice Hub konnte nicht geladen werden: "+error.message,"bad");toast("Laden fehlgeschlagen: "+error.message,true)}
+ }catch(error){setStatus("Die Voice-Hub-Oberfläche konnte nicht geladen werden: "+error.message,"bad");toast("Laden fehlgeschlagen: "+error.message,true)}
  finally{busy=false;$("#refresh").disabled=false}
 }
 
@@ -454,6 +454,6 @@ setInterval(async()=>{
    model.speaker_scan_at=latest.speaker_scan_at;
    renderOverview();renderHistory();renderSpeakers();renderDevices();
   }
- }catch(error){setStatus("Verbindung zum Voice Hub unterbrochen: "+error.message,"bad")}
+ }catch(error){setStatus("Verbindung zum Voice Hub wurde unterbrochen: "+error.message,"bad")}
 },30000);
 })();
