@@ -229,10 +229,14 @@ function renderHistory(){
  table.append(tbody);root.append(table);
 }
 
+function germanStatus(value){
+ const labels={"Błąd":"Fehler","Błąd połączenia":"Verbindungsfehler","Błąd konfiguracji":"Konfigurationsfehler","Gotowy":"Bereit","W trakcie":"In Bearbeitung","Nieaktywny":"Inaktiv","Zatrzymany":"Gestoppt"};
+ return labels[String(value||"")]||value||"Unbekannt";
+}
 function speakerStatusLabel(speaker){
  if(activeSpeaker(speaker))return "Lokaler Sprachpfad aktiv";
  if(speaker.status==="active")return "Agent aktiv · Sprachpfad nicht bestätigt";
- return speaker.status_label||speaker.status||"Unbekannt";
+ return germanStatus(speaker.status_label||speaker.status);
 }
 function renderNetwork(){
  const env=model?.environment||{},cfg=env.configuration||{};
@@ -286,6 +290,35 @@ async function saveNetwork(){
  finally{button.disabled=false}
 }
 
+async function checkDiagnostics(){
+ const button=$("#check-diagnostics"),status=$("#diagnostics-status"),root=$("#diagnostics-results");
+ button.disabled=true;status.textContent="Protokolle und Geräte-Heartbeat werden geprüft …";status.className="status info";
+ root.replaceChildren();
+ try{
+  const result=await api("api/diagnostics/logs");
+  const manager=result.device_manager||{};
+  const files=result.files||[];
+  const required=files.filter(item=>["Sprachverlauf","Native Sprachtransport","Spracherkennung-Diagnose"].includes(item.name));
+  const transport=files.filter(item=>item.name.startsWith("Lautsprechertransport"));
+  const ready=manager.running&&required.some(item=>item.available)&&transport.every(item=>item.available);
+  status.textContent=(ready?"Prüfung abgeschlossen.":"Prüfung mit Hinweisen abgeschlossen.")+" Geräteverwaltung: "+(manager.running?"aktiv":"nicht erreichbar")+" · aktive Worker: "+(manager.active_workers??0);
+  status.className="status "+(ready?"ok":"warn");
+  const rows=[
+   {name:"Geräteverwaltung",available:manager.running,detail:"Heartbeat: "+fmtTime(manager.last_heartbeat)+" · Worker: "+(manager.active_workers??0)},
+   ...files.map(item=>({name:item.name,available:item.available,detail:item.available
+    ?item.entries+" Einträge im letzten Dateiausschnitt · "+item.bytes+" Byte · zuletzt "+fmtTime(item.updated_at)
+    :"Datei noch nicht vorhanden – es wurde noch kein entsprechendes Ereignis protokolliert."}))
+  ];
+  rows.forEach(item=>{
+   const row=text("div","entity-row");
+   row.append(chip(item.available?"OK":"Fehlt",item.available?"ok":"warn"),text("div","entity-info",item.name+" · "+item.detail));
+   root.append(row);
+  });
+  if(!transport.length)root.append(text("div","entity-row","Noch keine separaten Lautsprecher-Transportprotokolle gefunden. Starte zuerst einen lokalen Transporttest."));
+ }catch(error){
+  status.textContent="Protokollprüfung fehlgeschlagen: "+error.message;status.className="status bad";
+ }finally{button.disabled=false}
+}
 function renderSpeakers(){
  const root=$("#speaker-groups");root.replaceChildren();
  $("#speaker-manager-warning").hidden=!!model?.device_manager_ready;
@@ -303,7 +336,10 @@ function renderSpeakers(){
    "Status: "+(health.state||speaker.status||"–"),
    "Voice-Verbindung: "+(health.voice_connected===true?"ja":health.voice_connected===false?"nein":"unbekannt"),
    "Lokale S3-Audioanfragen: "+(report.audio_requests??"–"),
+   "Letzte Audioanfrage: "+fmtTime(report.last_audio_at),
    "Lokale Antworten: "+(report.response_submitted??"–"),
+   "Letzte Antwort: "+fmtTime(report.last_response_at),
+   "Letzter TLS-Host: "+(report.last_host||"–"),
   ];
   card.append(text("div","device-meta",diagnostics.join(" · ")));
   if(report.ipv6_blocked!==true)card.append(text("div","device-meta error-text","IPv6-Sperre nicht nachgewiesen"));
@@ -382,6 +418,7 @@ async function refresh(){
 $$("[data-tab]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
 $$("[data-tab-link]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tabLink)));
 $("#refresh").addEventListener("click",refresh);
+$("#check-diagnostics").addEventListener("click",checkDiagnostics);
 $("#reload-devices").addEventListener("click",refresh);
 $("#device-filter").addEventListener("input",renderDevices);
 $("#save-permissions").addEventListener("click",savePermissions);
