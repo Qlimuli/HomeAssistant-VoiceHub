@@ -26,3 +26,10 @@ jobs:
       - name: Run configurable voice command tests
         run: |
           python -m unittest discover -s tests -p 'test_voice_commands.py' -v
+      - name: Run Voice Hub security and audit tests
+        run: |
+          python -m unittest discover -s tests -p 'test_voice_hub_security.py' -v
+      - name: Check native dashboard JavaScript
+        run: |
+          node --check spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-hub.js
+          node --check spoofoogle/rootfs/opt/spoofoogle/app/panel/voice-commands.js
