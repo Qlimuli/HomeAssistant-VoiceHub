@@ -66,7 +66,7 @@ class IngressAccessTests(unittest.TestCase):
         self.assertIn('cd /opt/spoofoogle/app', script)
         self.assertIn('PYTHON=/opt/spoofoogle/.venv/bin/python', script)
         self.assertLess(script.index('PYTHON=/opt/spoofoogle/.venv/bin/python'), script.index('cd /opt/spoofoogle/app'))
-        self.assertIn('INGRESS_PORT=$(${PYTHON} - <<\\'PY\\'', script)
+        self.assertIn("INGRESS_PORT=$(${PYTHON} - <<'PY'", script)
         self.assertNotIn('INGRESS_PORT=$(.venv/bin/python', script)
 
 
