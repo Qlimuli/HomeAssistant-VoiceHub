@@ -269,11 +269,14 @@ def apply_voice_assistant_policy(entity_ids=None):
     allowed = sorted(set(_load_permissions()["entity_ids"] if entity_ids is None else entity_ids))
     if not set(allowed).issubset(set(all_ids)):
         raise ValueError("Die Freigabeliste enthält nicht mehr vorhandene Entitäten.")
+    exposure_rows = _websocket_commands([("homeassistant/expose_entity/list", {})])[0]
+    exposed_ids = list((exposure_rows or {}).get("exposed_entities", {}).keys()) if isinstance(exposure_rows, dict) else []
+    clear_ids = sorted(set(all_ids) | set(exposed_ids))
     commands = [
         ("homeassistant/expose_new_entities/set", {"assistant": "conversation", "expose_new": False}),
         ("homeassistant/expose_new_entities/set", {"assistant": "cloud.google_assistant", "expose_new": False}),
     ]
-    for chunk in _chunks(all_ids):
+    for chunk in _chunks(clear_ids):
         commands.append(("homeassistant/expose_entity", {
             "assistants": ["conversation"], "entity_ids": chunk, "should_expose": False,
         }))
