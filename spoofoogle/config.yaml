@@ -1,5 +1,5 @@
 name: "Home Assistant Voice Hub"
-version: "0.9.5"
+version: "0.9.6"
 slug: spoofoogle
 description: "Local, configurable Home Assistant voice commands for Google Home speakers."
 url: "https://github.com/Qlimuli/HomeAssistant-VoiceHub"
@@ -12,6 +12,7 @@ boot: auto
 stage: stable
 host_network: true
 homeassistant_api: true
+hassio_api: true
 privileged:
   - NET_ADMIN
   - NET_RAW
