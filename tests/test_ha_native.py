@@ -154,5 +154,68 @@ class NativeHomeAssistantTests(unittest.TestCase):
         request.assert_called_once_with("GET", "/states/media_player.wohnzimmer")
 
 
+    def test_generic_light_command_uses_the_speaking_speakers_ha_area(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        kitchen_speaker_id = "a" * 32
+        catalog = [
+            {"entity_id": "media_player.google_home_kueche", "name": "Google Home Küche",
+             "domain": "media_player", "device_id": kitchen_speaker_id, "area_id": "kitchen",
+             "area": "Küche", "state": "idle", "allowed": False},
+            {"entity_id": "light.kueche", "name": "Küchenlicht", "domain": "light",
+             "device_id": "b" * 32, "area_id": "kitchen", "area": "Küche",
+             "state": "off", "allowed": True},
+            {"entity_id": "light.wohnzimmer", "name": "Wohnzimmerlicht", "domain": "light",
+             "device_id": "c" * 32, "area_id": "living", "area": "Wohnzimmer",
+             "state": "off", "allowed": True},
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "ha_local_assist.json").write_text(
+                json.dumps({"device_id": kitchen_speaker_id}), encoding="utf-8"
+            )
+            with patch.object(ha_native, "snapshot", return_value={"entities": catalog}), \
+                 patch.object(ha_native, "call_service") as service, \
+                 patch("voice_audit.record"), \
+                 patch("voice_watchdog.record_execution"):
+                response = ha_native_voice.handle("Licht an", root)
+        self.assertIn("Küchenlicht", response)
+        service.assert_called_once_with({
+            "entity_id": "light.kueche", "service": "turn_on", "service_data": {}
+        })
+
+    def test_explicit_room_overrides_google_home_speakers_room(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        kitchen_speaker_id = "a" * 32
+        catalog = [
+            {"entity_id": "media_player.google_home_kueche", "name": "Google Home Küche",
+             "domain": "media_player", "device_id": kitchen_speaker_id, "area_id": "kitchen",
+             "area": "Küche", "state": "idle", "allowed": False},
+            {"entity_id": "light.kueche", "name": "Küchenlicht", "domain": "light",
+             "device_id": "b" * 32, "area_id": "kitchen", "area": "Küche",
+             "state": "off", "allowed": True},
+            {"entity_id": "light.wohnzimmer", "name": "Wohnzimmerlicht", "domain": "light",
+             "device_id": "c" * 32, "area_id": "living", "area": "Wohnzimmer",
+             "state": "off", "allowed": True},
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "ha_local_assist.json").write_text(
+                json.dumps({"device_id": kitchen_speaker_id}), encoding="utf-8"
+            )
+            with patch.object(ha_native, "snapshot", return_value={"entities": catalog}), \
+                 patch.object(ha_native, "call_service") as service, \
+                 patch("voice_audit.record"), \
+                 patch("voice_watchdog.record_execution"):
+                response = ha_native_voice.handle("Licht im Wohnzimmer an", root)
+        self.assertIn("Wohnzimmerlicht", response)
+        service.assert_called_once_with({
+            "entity_id": "light.wohnzimmer", "service": "turn_on", "service_data": {}
+        })
+
+
 if __name__ == "__main__":
     unittest.main()
