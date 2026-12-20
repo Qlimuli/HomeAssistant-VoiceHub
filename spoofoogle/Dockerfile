@@ -40,7 +40,7 @@ COPY rootfs /
 RUN chmod a+x /run.sh
 
 LABEL \
-  io.hass.version="0.9.3" \
+  io.hass.version="0.9.4" \
   io.hass.type="addon" \
   io.hass.name="Home Assistant Voice Hub" \
   maintainer="Qlimuli" \
