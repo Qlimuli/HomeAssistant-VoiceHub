@@ -1,15 +1,21 @@
-"""Voice runtime policy for secondary AI backends.
+"""Allowlist for tools available to the general AI fallback.
 
-Home Assistant writes are only permitted through ha_native.call_service or
-the native local conversation agent. Generic LLM/MCP fallbacks are read-only.
+Device writes are exclusively handled by Home Assistant's local Assist route
+or by the native Voice Hub service dispatcher. The fallback can only inspect
+HA state and read the control skill guide.
 """
+
+READ_ONLY_TOOLS = frozenset({
+    "ha_search",
+    "ha_get_state",
+    "ha_list_floors_areas",
+    "ha_get_skill_guide",
+})
+
 
 def allow_tool(tool):
     name = getattr(tool, "name", None)
-    if not isinstance(name, str) or name == "ha_call_service":
-        return False
-    annotations = getattr(tool, "annotations", None)
-    return getattr(annotations, "readOnlyHint", False) is True
+    return isinstance(name, str) and name in READ_ONLY_TOOLS
 
 
 def filter_tools(tools):
@@ -17,4 +23,4 @@ def filter_tools(tools):
 
 
 def allow_call(name, tool):
-    return isinstance(name, str) and name == getattr(tool, "name", None) and allow_tool(tool)
+    return isinstance(name, str) and name == getattr(tool, "name", None) and name in READ_ONLY_TOOLS
