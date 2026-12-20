@@ -146,7 +146,7 @@ async def run_turn(client,session,available,options,instructions,messages,prefer
     if not allow_call(call.name,tool):raise PermissionError('Only read-only HA tools are permitted in the general AI fallback')
     from jsonschema import validate
     validate(args,tool.inputSchema)
-    read_only=getattr(getattr(tool,'annotations',None),'readOnlyHint',False) is True
+    read_only=call.name in CORE_TOOLS
     signature=call.name+'|'+json.dumps(args,sort_keys=True,separators=(',',':'))
     if not read_only and signature in executed:output=executed[signature]
     else:
