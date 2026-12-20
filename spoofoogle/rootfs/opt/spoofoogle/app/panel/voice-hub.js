@@ -276,6 +276,7 @@ async function saveNetwork(){
    subnet:$("#network-subnet").value.trim(),
    router_ip:$("#network-router-ip").value.trim(),
    router_mac:$("#network-router-mac").value.trim(),
+   panel_hosts:current.configuration?.panel_hosts||[],
   };
   const result=await api("api/environment",{configuration,expected_revision:current.revision});
   model.environment=result;
