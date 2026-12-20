@@ -25,7 +25,7 @@ def _speaker(root):
     except (OSError, ValueError):
         pass
     return {
-        "id": root.parent.name if root.parent.name else "primary",
+        "key": root.parent.name if root.parent.name else "primary",
         "name": str(info.get("name") or "Google Home / Voice Hub")[:100],
         "room": str(info.get("room") or "Nicht zugeordnet")[:100],
         "ha_device_id": info.get("ha_device_id") if isinstance(info.get("ha_device_id"), str) else None,
@@ -44,7 +44,7 @@ def _clean_targets(targets):
                 row[key] = value[:160]
         if row.get("entity_id"):
             result.append(row)
-        if len(result) >= 100:
+        if len(result) >= 20:
             break
     return result
 
