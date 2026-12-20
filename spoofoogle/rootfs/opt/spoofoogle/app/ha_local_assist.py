@@ -180,7 +180,11 @@ class Router:
                 success = details.get("success", [])
                 failures = details.get("failed", [])
                 targets = resolve_conversation_targets(success) if success else []
+                failed_targets = resolve_conversation_targets(failures) if failures else []
+                for item in failed_targets:
+                    item["result"] = "failed"
                 target_count = len(targets)
+                audit_targets = targets + failed_targets
                 if response_type == "error":
                     code = details.get("code")
                     error_code = code if code in NO_MATCH | {"failed_to_handle", "unknown"} else "other"
@@ -201,7 +205,7 @@ class Router:
                         return None
                     route = "handled_error"
                     answer = speech(response) or system_message(root, "ha_action_unconfirmed")
-                    _audit(root, question, "error", answer, targets, route)
+                    _audit(root, question, "error", answer, audit_targets, route)
                     return answer
                 if response_type not in ("action_done", "query_answer"):
                     raise ValueError("Unexpected native response type")
@@ -210,7 +214,7 @@ class Router:
                 self.last_local = time.monotonic()
                 answer = speech(response)
                 if response_type == "action_done":
-                    _audit(root, question, "partial" if failures else "success", answer, targets, route)
+                    _audit(root, question, "partial" if failures else "success", answer, audit_targets, route)
                 elif targets:
                     _audit(root, question, "query", answer, targets, route)
                 if answer:
