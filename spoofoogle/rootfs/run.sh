@@ -189,7 +189,7 @@ export HF_HUB_DISABLE_TELEMETRY=1
       ${PYTHON} app/speech_models.py --piper "${PIPER_VOICE}" || ok=0
     fi
     if [[ ${ok} -eq 1 ]]; then
-      echo "[models] Sprachmodelle bereit"
+      echo "[Sprachmodelle] Sprachmodelle bereit"
       break
     fi
     if [[ ${attempt} -eq 6 ]]; then
@@ -231,7 +231,7 @@ print("mDNS-Prüfung: Host", socket.gethostname(), "- _googlecast._tcp-Geräte g
 for name, (addrs, fn, md, ve) in sorted(found.items()):
     print("mDNS-Gerät: ", fn or name, md, addrs, "ve=" + ve)
 PY
-) 2>&1 | sed -u 's/^/[mdns-probe] /' &
+) 2>&1 | sed -u 's/^/[mDNS-Prüfung] /' &
 
 cd /opt/spoofoogle/app
 # The upstream device worker requires a validated TLS bundle. Previously the
