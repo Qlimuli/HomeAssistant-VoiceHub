@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -25,7 +26,7 @@ def _speaker(root):
     except (OSError, ValueError):
         pass
     return {
-        "key": root.parent.name if root.parent.name else "primary",
+        "key": root.parent.name if re.fullmatch(r"[a-f0-9]{16}", root.parent.name) else "primary",
         "name": str(info.get("name") or "Google Home / Voice Hub")[:100],
         "room": str(info.get("room") or "Nicht zugeordnet")[:100],
         "ha_device_id": info.get("ha_device_id") if isinstance(info.get("ha_device_id"), str) else None,
