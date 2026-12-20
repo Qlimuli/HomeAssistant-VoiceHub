@@ -125,16 +125,18 @@ function renderDevices(){
  if(!devices.length){root.append(text("div","empty","Keine passenden Home-Assistant-Geräte gefunden."));return}
  for(const device of devices){
   const allEntities=device.entities||[];
-  const enabled=allEntities.filter(e=>selected.has(e.entity_id)).length;
+  const manageable=allEntities.filter(e=>e.permission_supported!==false);
+  const enabled=manageable.filter(e=>selected.has(e.entity_id)).length;
+  const blocked=allEntities.length-manageable.length;
   const card=text("article","device-card");
   const head=text("div","device-head");
-  const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=allEntities.length>0&&enabled===allEntities.length;toggle.indeterminate=enabled>0&&enabled<allEntities.length;toggle.setAttribute("aria-label","Alle Entitäten von "+device.name+" freigeben");
-  toggle.addEventListener("change",()=>{for(const entity of allEntities){if(toggle.checked)selected.add(entity.entity_id);else selected.delete(entity.entity_id)}markDirty();renderDevices()});
+  const toggle=document.createElement("input");toggle.type="checkbox";toggle.disabled=manageable.length===0;toggle.checked=manageable.length>0&&enabled===manageable.length;toggle.indeterminate=enabled>0&&enabled<manageable.length;toggle.setAttribute("aria-label","Alle freigabefähigen Entitäten von "+device.name+" freigeben");
+  toggle.addEventListener("change",()=>{for(const entity of manageable){if(toggle.checked)selected.add(entity.entity_id);else selected.delete(entity.entity_id)}markDirty();renderDevices()});
   const title=text("div","device-title");
   title.append(text("div","entity-name",device.name||"Gerät ohne Namen"));
   const meta=[device.area||"Nicht zugeordnet",device.floor,device.manufacturer,device.model].filter(Boolean).join(" · ");
   title.append(text("div","device-meta",meta));
-  head.append(toggle,title,chip(enabled+"/"+allEntities.length+" frei",enabled===allEntities.length&&allEntities.length?"ok":enabled?"warn":""));
+  head.append(toggle,title,chip(enabled+"/"+manageable.length+" frei"+(blocked?" · "+blocked+" gesperrt":""),enabled===manageable.length&&manageable.length?"ok":enabled?"warn":""));
   card.append(head);
   const list=text("div","entity-list");
   let shown=0;
@@ -142,10 +144,10 @@ function renderDevices(){
    if(q&&![entity.name,entity.entity_id,entity.area,entity.domain].join(" ").toLocaleLowerCase("de").includes(q))continue;
    shown++;
    const row=text("label","entity-row");
-   const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(entity.entity_id);check.setAttribute("aria-label",entity.name);
+   const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(entity.entity_id);check.disabled=entity.permission_supported===false;check.setAttribute("aria-label",entity.name);if(check.disabled)check.title="Aus Sicherheitsgründen gesperrter Entitätstyp";
    check.addEventListener("change",()=>{check.checked?selected.add(entity.entity_id):selected.delete(entity.entity_id);markDirty();head.lastChild.textContent=selected.size>=0?countSelected(allEntities):""});
    const info=text("span","entity-info");
-   info.append(text("span","entity-name",entity.name||entity.entity_id),text("div","entity-id",entity.entity_id));
+   info.append(text("span","entity-name",entity.name||entity.entity_id),text("div","entity-id",entity.entity_id));if(entity.permission_supported===false)info.append(text("div","entity-id error-text","Von Voice Hub aus Sicherheitsgründen nicht freigebbar"));
    const state=text("span","entity-state",(entity.state??"unknown")+(entity.unit?" "+entity.unit:""));
    row.append(check,info,state);list.append(row);
   }
@@ -326,7 +328,7 @@ $("#device-filter").addEventListener("input",renderDevices);
 $("#save-permissions").addEventListener("click",savePermissions);
 $("#enable-filtered").addEventListener("click",()=>{
  const q=$("#device-filter").value.trim().toLocaleLowerCase("de");
- for(const device of model?.ha?.devices||[])if(matchesDevice(device,q))for(const entity of device.entities||[])selected.add(entity.entity_id);
+ for(const device of model?.ha?.devices||[])if(matchesDevice(device,q))for(const entity of device.entities||[])if(entity.permission_supported!==false)selected.add(entity.entity_id);
  markDirty();renderDevices();
 });
 $("#disable-all").addEventListener("click",()=>{selected.clear();markDirty();renderDevices()});
