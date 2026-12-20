@@ -27,10 +27,10 @@ class GoogleAssistantBridgeTests(unittest.TestCase):
             {"entity_id": "sensor.temperature", "name": "Temperature",
              "area": "Nicht zugeordnet", "domain": "sensor"},
         ]
-        with patch.object(ha_native, "_catalog", return_value=rows), \\
+        with patch.object(ha_native, "_catalog", return_value=rows), \
              patch.object(ha_native, "_load_permissions", return_value={
                  "entity_ids": ["light.kitchen"]
-             }), \\
+             }), \
              patch.object(ha_native, "voice_entity_supported", return_value=True):
             from google_assistant_bridge import generate
             result = generate("home-assistant-12345")
@@ -47,7 +47,7 @@ class GoogleAssistantBridgeTests(unittest.TestCase):
             generate("../not-a-project")
 
     def test_rejects_stale_allowlist_entries(self):
-        with patch.object(ha_native, "_catalog", return_value=[]), \\
+        with patch.object(ha_native, "_catalog", return_value=[]), \
              patch.object(ha_native, "_load_permissions", return_value={
                  "entity_ids": ["light.missing"]
              }):
