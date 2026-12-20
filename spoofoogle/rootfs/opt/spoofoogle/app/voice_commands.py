@@ -81,6 +81,13 @@ def save(root, rows):
     pending.replace(path)
     return {"commands": rows, "count": len(rows)}
 
+def _watchdog_result(ok, message):
+    try:
+        from voice_watchdog import record_execution
+        record_execution(ok, message)
+    except Exception:
+        pass
+
 def handle(question, root):
     spoken = _norm(question)
     if not spoken:
@@ -89,15 +96,24 @@ def handle(question, root):
     if not matches:
         return None
     if len(matches) != 1:
-        return "Der Direktbefehl ist nicht eindeutig konfiguriert."
+        message = "Der Direktbefehl ist nicht eindeutig konfiguriert."
+        _watchdog_result(False, message)
+        return message
     row = matches[0]
     from ha_native import call_service, _load_permissions
     if row["entity_id"] not in _load_permissions()["entity_ids"]:
-        return "Das Gerät ist nicht mehr freigegeben. Der Befehl wurde nicht ausgeführt."
+        message = "Das Gerät ist nicht mehr freigegeben. Der Befehl wurde nicht ausgeführt."
+        _watchdog_result(False, message)
+        return message
     try:
         call_service({"entity_id": row["entity_id"], "service": row["service"], "service_data": {}})
     except PermissionError:
-        return "Das Gerät ist nicht freigegeben. Der Befehl wurde nicht ausgeführt."
+        message = "Das Gerät ist nicht freigegeben. Der Befehl wurde nicht ausgeführt."
+        _watchdog_result(False, message)
+        return message
     except (ValueError, RuntimeError):
-        return "Home Assistant konnte den Direktbefehl nicht sicher ausführen."
+        message = "Home Assistant konnte den Direktbefehl nicht sicher ausführen."
+        _watchdog_result(False, message)
+        return message
+    _watchdog_result(True, "Befehl ausgeführt.")
     return "Befehl ausgeführt."
