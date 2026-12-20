@@ -40,11 +40,11 @@ COPY rootfs /
 RUN chmod a+x /run.sh
 
 LABEL \
-  io.hass.version="0.9.0" \
+  io.hass.version="0.9.3" \
   io.hass.type="addon" \
-  io.hass.name="Spoofoogle" \
+  io.hass.name="Home Assistant Voice Hub" \
   maintainer="Qlimuli" \
-  org.opencontainers.image.source="https://github.com/Qlimuli/spoofoogle-ha-addon"
+  org.opencontainers.image.source="https://github.com/Qlimuli/HomeAssistant-VoiceHub"
 
 ENTRYPOINT []
 CMD ["/run.sh"]
