@@ -169,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/setup/tls' and not self.authenticated():return self.reply(401,{'error':'Zaloguj się.'})
         try:
             size=int(self.headers.get('Content-Length','0'))
-            if not 0<size<=(96000 if path=='/api/setup/tls' else 262144 if path=='/api/settings' else 8192):return self.reply(413,{'error':'Żądanie jest zbyt duże.'})
+            if not 0<size<=(96000 if path=='/api/setup/tls' else 262144 if path=='/api/settings' else 65536 if path=='/api/voice-commands' else 8192):return self.reply(413,{'error':'Żądanie jest zbyt duże.'})
             data=json.loads(self.rfile.read(size))
             if not isinstance(data,dict):raise ValueError('Nieprawidłowe dane.')
         except (ValueError,UnicodeError):return self.reply(400,{'error':'Nieprawidłowe dane JSON.'})
