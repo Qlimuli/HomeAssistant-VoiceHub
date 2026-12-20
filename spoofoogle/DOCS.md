@@ -1,3 +1,14 @@
+## Fehlerbehebung: TLS-Bundle fehlt (Version 0.9.11)
+
+Wenn im Protokoll `tls_bundle_required` erscheint, ist die lokale Google-Home-Transportstrecke absichtlich deaktiviert. Ohne das Zertifikat und den dazugehörigen privaten Schlüssel würde der Geräte-Worker unmittelbar mit `FileNotFoundError` abstürzen. Die Ingress-Oberfläche und die lokalen Sprachmodelle können trotzdem starten; das bedeutet ausdrücklich nicht, dass die Lautsprechersteuerung funktioniert.
+
+1. Öffne **Protokoll- und Verbindungsprüfung**. Dort wird TLS jetzt separat als Voraussetzung angezeigt.
+2. Stelle in der TLS-Einrichtung ein gültiges, zusammengehöriges Zertifikatsbundle bereit. Der Import prüft Zertifikatskette, privaten Schlüssel, Gültigkeit und benötigte Dienstnamen.
+3. Starte das Add-on nach dem Import neu. Erst beim Start wird der Geräte-Manager mit geprüften Zertifikaten gestartet.
+4. Führe anschließend für jeden Lautsprecher **Lokalen Transport testen** aus. Erst eine bestätigte lokale TLS-Verbindung und eine echte Antwort gelten als erfolgreicher Test.
+
+**Sicherheitsgrenze:** Die bisherige automatische Kompatibilitätsinitialisierung des Upstream-Projekts beruht auf einem widerrufenen Zwischenzertifikat und einem kompromittierten privaten Schlüssel. Sie ist sowohl beim Start als auch am TLS-Vorbereitungs-Endpunkt standardmäßig gesperrt. Die Option `allow_legacy_tls_bootstrap` ist ein ausdrückliches Risiko-Opt-in und keine empfohlene Reparatur. Ein erfolgreicher Dateicheck allein bestätigt außerdem nicht, dass die Lautsprecher-Firmware die Zertifikatskette akzeptiert.
+
 # Home Assistant Voice Hub 0.9.10
 
 ## Open the interface
