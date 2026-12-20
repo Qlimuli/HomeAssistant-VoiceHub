@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-echo "[spoofoogle] 0.9.0 starting ($(python3 --version 2>&1))"
+echo "[spoofoogle] 0.9.4 starting ($(python3 --version 2>&1))"
 cd /opt/spoofoogle || { echo "[spoofoogle] FATAL: /opt/spoofoogle missing"; sleep infinity; }
 
 mkdir -p /data/spoofoogle /opt/spoofoogle/runtime
@@ -17,9 +17,8 @@ if [[ -f /data/options.json ]]; then
   PANEL_PASSWORD=$(python3 -c "import json;print(json.load(open('/data/options.json')).get('panel_password') or '')" 2>/dev/null || echo "")
 fi
 
-# No well-known default password: an empty option, a too short one or the old
-# 0.8.x default is replaced by a random password that is generated once and kept
-# in /data (shown in the add-on log).
+# A private panel-auth record is retained for legacy internal routes. The main
+# interface is authenticated by Home Assistant Ingress; no LAN password is logged.
 PASSWORD_FILE=/data/spoofoogle/panel_password
 PASSWORD_GENERATED=0
 if [[ ${#PANEL_PASSWORD} -lt 12 || "${PANEL_PASSWORD}" == "spoofoogle-local" ]]; then
@@ -38,7 +37,7 @@ if [[ ! -x .venv/bin/python ]]; then
   sleep infinity
 fi
 
-echo "[spoofoogle] writing dashboard password"
+echo "[spoofoogle] preparing legacy internal panel-auth record"
 .venv/bin/python - <<'PY'
 import os, sys
 from pathlib import Path
