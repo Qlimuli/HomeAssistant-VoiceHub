@@ -10,7 +10,7 @@ from pathlib import Path
 
 _LOCK = threading.RLock()
 _MAX_ROWS = 1200
-_MAX_BYTES = 2_500_000
+_MAX_BYTES = 16_000_000
 
 
 def _data_dir():
