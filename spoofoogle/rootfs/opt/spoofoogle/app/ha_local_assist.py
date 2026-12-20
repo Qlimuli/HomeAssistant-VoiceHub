@@ -108,10 +108,9 @@ class Router:
         self.last_local = 0
 
     def ensure_policy(self):
-        # Re-check periodically so a manual HA exposure change cannot silently
-        # bypass the Voice Hub allowlist.
-        if time.monotonic() - self.policy_checked_at < 20:
-            return
+        # Check the live registry before every Assist conversation. HA's
+        # conversation agent performs service calls internally, so the policy
+        # cannot be checked only at our separate service-call endpoint.
         from ha_native import verify_voice_assistant_policy
         result = verify_voice_assistant_policy()
         if not result.get("synchronized"):
@@ -215,8 +214,8 @@ class Router:
                 answer = speech(response)
                 if response_type == "action_done":
                     _audit(root, question, "partial" if failures else "success", answer, audit_targets, route)
-                elif targets:
-                    _audit(root, question, "query", answer, targets, route)
+                elif response_type == "query_answer":
+                    _audit(root, question, "query", answer, audit_targets, route)
                 if answer:
                     if response_type == "query_answer":
                         try:
