@@ -1,8 +1,8 @@
-name: "Spoofoogle"
-version: "0.9.0"
+name: "Home Assistant Voice Hub"
+version: "0.9.1"
 slug: spoofoogle
-description: "Local voice assistant bridge for Google Home Mini and Nest Mini. Upstream bskrobek/spoofoogle."
-url: "https://github.com/bskrobek/spoofoogle"
+description: "Local, configurable Home Assistant voice commands for Google Home speakers."
+url: "https://github.com/Qlimuli/HomeAssistant-VoiceHub"
 arch:
   - amd64
   - aarch64
