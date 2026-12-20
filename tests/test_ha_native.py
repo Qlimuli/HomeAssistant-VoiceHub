@@ -137,5 +137,22 @@ class NativeHomeAssistantTests(unittest.TestCase):
         self.assertFalse(ha_native.voice_entity_supported("button.reboot"))
 
 
+    def test_authorized_entity_state_denies_before_reading_unapproved_entity(self):
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": []}), \
+             patch.object(ha_native, "_request") as request:
+            with self.assertRaises(PermissionError):
+                ha_native.authorized_entity_state("media_player.wohnzimmer")
+            request.assert_not_called()
+
+    def test_authorized_entity_state_checks_live_policy_before_reading(self):
+        expected = {"entity_id": "media_player.wohnzimmer", "state": "playing"}
+        with patch.object(ha_native, "_load_permissions", return_value={"entity_ids": ["media_player.wohnzimmer"]}), \
+             patch.object(ha_native, "verify_voice_assistant_policy", return_value={"synchronized": True}), \
+             patch.object(ha_native, "_request", return_value=expected) as request:
+            result = ha_native.authorized_entity_state("media_player.wohnzimmer")
+        self.assertEqual(result, expected)
+        request.assert_called_once_with("GET", "/states/media_player.wohnzimmer")
+
+
 if __name__ == "__main__":
     unittest.main()
