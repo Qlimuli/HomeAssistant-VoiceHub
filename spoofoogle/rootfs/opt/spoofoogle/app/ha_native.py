@@ -393,3 +393,36 @@ def save_area_name(area_id, name, expected_name=None):
     if updated is None:
         raise RuntimeError("Home Assistant hat die neue Raumbezeichnung nicht bestätigt.")
     return {"area": updated, "areas": after, "changed": True}
+
+
+def device_registry():
+    devices, entity_rows = _websocket_commands([
+        ("config/device_registry/list", {}),
+        ("config/entity_registry/list", {}),
+    ])
+    if not isinstance(devices, list) or not isinstance(entity_rows, list):
+        raise RuntimeError("Home-Assistant-Geräteregister ist unvollständig.")
+    entities_by_device = {}
+    for entity in entity_rows:
+        if isinstance(entity, dict) and entity.get("device_id"):
+            entities_by_device.setdefault(entity["device_id"], []).append(entity)
+    for device in devices:
+        if isinstance(device, dict):
+            device["entities"] = entities_by_device.get(device.get("id"), [])
+    return devices
+
+def set_device_area(device_id, area_id):
+    if not isinstance(device_id, str) or not device_id or len(device_id) > 160:
+        raise ValueError("Ungültige Gerätekennung.")
+    if not isinstance(area_id, str) or not area_id or len(area_id) > 160:
+        raise ValueError("Ungültige Raumkennung.")
+    devices = device_registry()
+    if not any(row.get("id") == device_id for row in devices):
+        raise ValueError("Das Gerät existiert nicht mehr in Home Assistant.")
+    if not any(row.get("id") == area_id for row in areas()):
+        raise ValueError("Der ausgewählte Raum existiert nicht mehr.")
+    _websocket_commands([("config/device_registry/update", {"device_id": device_id, "area_id": area_id})])
+    after = next((row for row in device_registry() if row.get("id") == device_id), None)
+    if after is None or after.get("area_id") != area_id:
+        raise RuntimeError("Home Assistant hat die Raumzuordnung nicht bestätigt.")
+    return after
