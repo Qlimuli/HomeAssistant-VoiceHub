@@ -196,6 +196,55 @@ def _save_permissions(entity_ids, expected_revision):
             os.unlink(pending)
     return snapshot()
 
+
+
+def speaker_binding(discovery_id):
+    """Resolve a Google Cast UUID against HA's local device/entity registries."""
+    if not isinstance(discovery_id, str) or not discovery_id or len(discovery_id) > 128:
+        raise ValueError("Ungültige Cast-Gerätekennung.")
+    devices, entity_rows, area_rows = _websocket_commands([
+        ("config/device_registry/list", {}),
+        ("config/entity_registry/list", {}),
+        ("config/area_registry/list", {}),
+    ])
+    wanted = discovery_id.replace("-", "").lower()
+    matches = []
+    for device in devices:
+        identifiers = device.get("identifiers", [])
+        if any(isinstance(pair, (list, tuple)) and len(pair) == 2
+               and pair[0] == "cast"
+               and str(pair[1]).replace("-", "").lower() == wanted
+               for pair in identifiers):
+            matches.append(device)
+    if len(matches) != 1:
+        raise ValueError("Google-Cast-Gerät wurde in Home Assistant nicht eindeutig gefunden.")
+    device = matches[0]
+    entities = [row for row in entity_rows
+                if row.get("device_id") == device.get("id")
+                and row.get("platform") == "cast"
+                and str(row.get("entity_id", "")).startswith("media_player.")]
+    if len(entities) != 1:
+        raise ValueError("Die Google-Cast-Media-Player-Entität ist nicht eindeutig.")
+    entity = entities[0]
+    area_id = entity.get("area_id") or device.get("area_id")
+    areas = {row.get("area_id"): row.get("name") for row in area_rows}
+    visited = set()
+    device_by_id = {row.get("id"): row for row in devices}
+    current = device
+    while not area_id and current.get("via_device_id") and current["via_device_id"] not in visited:
+        visited.add(current["via_device_id"])
+        current = device_by_id.get(current["via_device_id"], {})
+        area_id = current.get("area_id")
+    room = areas.get(area_id)
+    if not isinstance(room, str) or not room.strip():
+        raise ValueError("Weise den Google-Home-Lautsprecher zuerst einem Raum in Home Assistant zu.")
+    return {
+        "room": room.strip(),
+        "ha_area_id": area_id,
+        "ha_device_id": device["id"],
+        "cast_entity_id": entity["entity_id"],
+    }
+
 def snapshot():
     permissions = _load_permissions()
     catalog = _catalog()
