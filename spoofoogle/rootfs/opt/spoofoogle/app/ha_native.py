@@ -340,29 +340,62 @@ def conversation_process(data):
 
 
 def resolve_conversation_targets(targets):
-    """Expand Assist's successful targets into the entities present in HA's registry."""
+    """Resolve Assist success/failure selectors to the exact allowlisted HA entities."""
     catalog = _catalog()
     permissions = set(_load_permissions()["entity_ids"])
-    matched = {}
     rows = [item for item in targets if isinstance(item, dict)] if isinstance(targets, list) else []
+    entity_ids = set()
+    device_ids = set()
+    areas = set()
+    floors = set()
+    domains = set()
+    device_classes = set()
     for target in rows:
         kind, ident = target.get("type"), target.get("id")
+        if not isinstance(ident, str) or not ident:
+            continue
+        if kind == "entity":
+            entity_ids.add(ident)
+        elif kind == "device":
+            device_ids.add(ident)
+        elif kind == "area":
+            areas.add(ident)
+        elif kind == "floor":
+            floors.add(ident)
+        elif kind == "domain":
+            domains.add(ident)
+        elif kind == "device_class":
+            device_classes.add(ident)
+
+    selected = []
+    if entity_ids:
+        selected = [item for item in catalog if item["entity_id"] in entity_ids]
+    else:
         for item in catalog:
-            include = (
-                kind == "entity" and item["entity_id"] == ident
-                or kind == "device" and item.get("device_id") == ident
-                or kind == "area" and item.get("area_id") == ident
-                or kind == "floor" and item.get("floor_id") == ident
-                or kind == "domain" and item["domain"] == ident
-                or kind == "device_class" and item.get("device_class") == ident
-            )
-            if include and item["entity_id"] in permissions:
-                matched[item["entity_id"]] = item
-    return [{
-        "entity_id": item["entity_id"], "name": item["name"],
-        "device_name": item["device_name"], "area": item["area"],
-        "domain": item["domain"], "state": item["state"],
-    } for item in matched.values()]
+            if device_ids and item.get("device_id") not in device_ids:
+                continue
+            if areas and item.get("area_id") not in areas:
+                continue
+            if floors and item.get("floor_id") not in floors:
+                continue
+            if domains and item.get("domain") not in domains:
+                continue
+            if device_classes and item.get("device_class") not in device_classes:
+                continue
+            if not (device_ids or areas or floors or domains or device_classes):
+                continue
+            selected.append(item)
+
+    output = []
+    for item in selected:
+        if item["entity_id"] not in permissions:
+            continue
+        output.append({
+            "entity_id": item["entity_id"], "name": item["name"],
+            "device_name": item["device_name"], "area": item["area"],
+            "domain": item["domain"], "state": item["state"],
+        })
+    return output
 
 
 
