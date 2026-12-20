@@ -127,7 +127,7 @@ def handle(question, root):
             "media_type": "artist",
             "enqueue": "play",
         })
-        after = entity_state(entity).get("state")
+        after = authorized_entity_state(entity).get("state")
         if after == "playing":
             return finish(say("playing", artist=selected_artist["name"]), "success")
         return finish(say("unconfirmed"), "error")
