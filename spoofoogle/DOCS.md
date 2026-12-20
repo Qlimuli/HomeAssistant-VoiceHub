@@ -28,7 +28,7 @@ The add-on can access Home Assistant Core directly through the Supervisor API. N
 3. Explicitly select each entity that Spoofoogle may control and save the allowlist.
 4. Use unambiguous German commands such as **„Schalte das Licht im Wohnzimmer ein“** or **„Schalte Stehlampe aus“**.
 
-New entities are denied by default. Every native service call is checked against the saved allowlist on the server. The first implementation intentionally supports a limited set of explicit on/off commands; ambiguous requests are not executed. The native API path supports the entity domains and services listed in `ha_native.py`.
+New entities are denied by default. Every native service call is checked against the saved allowlist on the server. The current voice parser intentionally supports explicit German on/off commands for lights, switches, fans and covers; ambiguous requests are not executed. The backend service allowlist additionally defines supported service calls for other entity domains in `ha_native.py`.
 
 The add-on option `homeassistant_api: true` enables the Supervisor-provided Core API token. The token is not displayed in the dashboard and is not stored in the allowlist file. The permission file is stored in `/data/spoofoogle/ha_native_permissions.json` with restrictive file permissions.
 
