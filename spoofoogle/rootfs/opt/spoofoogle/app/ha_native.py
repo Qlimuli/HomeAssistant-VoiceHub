@@ -522,7 +522,10 @@ def call_service(data):
         raise ValueError("Ungültiger Dienst.")
     allowed = set(_load_permissions()["entity_ids"])
     if entity_id not in allowed:
-        raise PermissionError("Dieses Gerät ist in Spoofoogle nicht freigegeben.")
+        raise PermissionError("Dieses Gerät ist in Voice Hub nicht freigegeben.")
+    policy = verify_voice_assistant_policy()
+    if not policy.get("synchronized"):
+        raise PermissionError("Die Home-Assistant-Assist-Freigaben sind nicht synchron. Die Steuerung bleibt aus Sicherheitsgründen gesperrt.")
     domain, clean = _validate_service(entity_id, service, service_data)
     # Check that the target still exists and is not stale before dispatch.
     state = _request("GET", "/states/" + entity_id)
