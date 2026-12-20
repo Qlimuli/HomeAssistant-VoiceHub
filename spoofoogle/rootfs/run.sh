@@ -265,7 +265,8 @@ try:
     print("TLS-Prüfung erfolgreich:", result.get("host_count", 0), "Dienste")
 except Exception as error:
     code = getattr(error, "code", None) or type(error).__name__
-    labels = {"tls_bundle_required": "Zertifikatsbundle fehlt", "invalid_tls_material": "Zertifikatsdaten sind ungültig", "tls_expired_or_not_yet_valid": "Zertifikat ist abgelaufen oder noch nicht gültig", "s3_certificate_name_mismatch": "Zertifikat passt nicht zum Google-Dienstnamen"}\n    print("TLS-Prüfung fehlgeschlagen:", labels.get(code, code))
+    labels = {"tls_bundle_required": "Zertifikatsbundle fehlt", "invalid_tls_material": "Zertifikatsdaten sind ungültig", "tls_expired_or_not_yet_valid": "Zertifikat ist abgelaufen oder noch nicht gültig", "s3_certificate_name_mismatch": "Zertifikat passt nicht zum Google-Dienstnamen"}
+    print("TLS-Prüfung fehlgeschlagen:", labels.get(code, code))
     raise SystemExit(2)
 PY
 then
