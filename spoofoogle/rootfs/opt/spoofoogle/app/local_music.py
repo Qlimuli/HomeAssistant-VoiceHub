@@ -104,6 +104,7 @@ def handle(question, root):
 
         if not isinstance(entry, str) or not entry:
             return finish(say("control_missing"), "blocked")
+        service_name = "music_assistant.search"
         found = music_assistant_call(entity, "search", {
             "config_entry_id": entry, "name": artist,
             "media_type": ["artist"], "limit": 5,
