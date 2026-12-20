@@ -1,0 +1,349 @@
+(()=>{
+"use strict";
+const $=selector=>document.querySelector(selector);
+const $$=selector=>Array.from(document.querySelectorAll(selector));
+const basePath=(()=>{const p=location.pathname;return p.endsWith("/")?p:p+"/"})();
+const services={
+ light:["turn_on","turn_off","toggle"],switch:["turn_on","turn_off","toggle"],
+ input_boolean:["turn_on","turn_off","toggle"],fan:["turn_on","turn_off","toggle","set_percentage"],
+ cover:["open_cover","close_cover","stop_cover","set_cover_position"],
+ climate:["set_temperature","set_hvac_mode"],media_player:["turn_on","turn_off","media_play","media_pause","media_play_pause","volume_up","volume_down","media_next_track","media_previous_track","volume_mute"],
+ vacuum:["start","stop","pause","return_to_base"],lock:["lock","unlock"]
+};
+let model=null,selected=new Set(),commands=[],busy=false,dirty=false,roomContext=null,toastTimer=null;
+
+function text(tag,className,value){
+ const node=document.createElement(tag);
+ if(className)node.className=className;
+ if(value!==undefined&&value!==null)node.textContent=String(value);
+ return node;
+}
+function chip(label,tone=""){
+ const node=text("span","chip"+(tone?" "+tone:""),label);
+ return node;
+}
+function fmtTime(value){
+ if(!value)return "–";
+ const date=new Date(Number(value)*1000);
+ return Number.isNaN(date.getTime())?"–":new Intl.DateTimeFormat("de-DE",{dateStyle:"short",timeStyle:"medium"}).format(date);
+}
+function apiUrl(path){return basePath+path.replace(/^\//,"")}
+async function api(path,body){
+ const options={credentials:"same-origin",headers:{"X-Mini-Panel":"1"}};
+ if(body!==undefined){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body)}
+ const response=await fetch(apiUrl(path),options);
+ let value={};try{value=await response.json()}catch{}
+ if(!response.ok)throw new Error(value.error||("HTTP "+response.status));
+ return value;
+}
+function toast(message,error=false){
+ const node=$("#toast");node.hidden=false;node.textContent=message;
+ node.className="status "+(error?"bad":"ok");
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>{node.hidden=true},5500);
+}
+function setStatus(message,tone="info"){
+ const node=$("#system-status");node.textContent=message;node.className="status "+tone;
+}
+function showTab(tab){
+ $$(".view").forEach(node=>node.hidden=node.id!=="view-"+tab);
+ $$("[data-tab]").forEach(node=>node.setAttribute("aria-current",node.dataset.tab===tab?"page":"false"));
+}
+function activeSpeaker(speaker){
+ return speaker.status==="active"&&speaker.health?.voice_connected===true;
+}
+function visibleSpeakers(){return model?.speakers||[]}
+function renderOverview(){
+ const ha=model?.ha||{},policy=ha.assist_policy||{},watchdog=model?.watchdog||{};
+ const speakers=visibleSpeakers(),active=speakers.filter(activeSpeaker).length;
+ $("#metric-ha").textContent=ha.connected?"Verbunden":"Offline";
+ $("#metric-ha-note").textContent=ha.connected?(ha.message||"Supervisor API erreichbar"):"Verbindung prüfen";
+ $("#metric-allowed").textContent=(ha.allowed_count??"–")+"/"+(ha.entities?.length??"–");
+ $("#metric-allowed-note").textContent="Entitäten in lokaler Assist-Freigabe";
+ $("#metric-speakers").textContent=active+"/"+speakers.length;
+ $("#metric-history").textContent=model?.history?.length??"–";
+ $("#policy-badge").textContent=policy.synchronized?"Synchronisiert":"Nicht synchron";
+ $("#policy-badge").className="chip "+(policy.synchronized?"ok":"bad");
+ $("#policy-detail").textContent=policy.synchronized
+  ? "Home Assistant Assist sieht exakt die freigegebenen Entitäten. Neue Entitäten bleiben gesperrt. In der Home-Assistant-Google-Cloud-Integration sind keine Entitäten freigegeben."
+  : "Die HA-Assist-Freigaben weichen von der Voice-Hub-Liste ab. Die Sprachsteuerung bleibt gesperrt, bis der Watchdog die Liste repariert oder du die Freigaben speicherst.";
+ const cloudCount=watchdog.google_cloud_exposed_count??policy.google_exposed_count;
+ const policyLine=text("div","small muted", "Assist-Freigaben: "+(policy.conversation_exposed_count??watchdog.conversation_allowed_count??"–")+" · Google-Cloud-Entitäten: "+(cloudCount??"unbekannt"));
+ $("#policy-detail").append(document.createElement("br"),policyLine);
+ $("#watchdog-badge").textContent=watchdog.healthy?"Gesund":"Fehler";
+ $("#watchdog-badge").className="chip "+(watchdog.healthy?"ok":"bad");
+ $("#watchdog-message").textContent=watchdog.message||"Watchdog-Status noch nicht verfügbar.";
+ $("#watchdog-details").textContent="Letzte Prüfung: "+fmtTime(watchdog.checked_at)+" · Fehler in Folge: "+(watchdog.consecutive_failures??"–")+" · Letzter Direktbefehl: "+fmtTime(watchdog.last_command_at)+" · Ausführungsfehler: "+(watchdog.command_failures??"–");
+ setStatus(ha.connected?"Home Assistant verbunden · "+(policy.synchronized?"Freigaben werden durchgesetzt.":"Freigabe-Synchronisierung erforderlich."):"Home Assistant nicht erreichbar.",ha.connected&&policy.synchronized?"ok":"bad");
+ renderRecentHistory();
+}
+function renderRecentHistory(){
+ const root=$("#recent-history");root.replaceChildren();
+ const rows=(model?.history||[]).slice(0,5);
+ if(!rows.length){root.append(text("div","empty","Noch keine Sprachbefehle protokolliert."));return}
+ for(const row of rows)root.append(historyCard(row));
+}
+function historyCard(row){
+ const card=text("article","entity-row");
+ const info=text("div","entity-info");
+ const top=text("div","inline");
+ top.append(text("strong","entity-name",row.command||"Unbekannter Befehl"),chip(statusLabel(row.status),statusTone(row.status)));
+ info.append(top);
+ const details=[row.speaker?.name,row.speaker?.room,fmtTime(row.timestamp)].filter(Boolean).join(" · ");
+ info.append(text("div","entity-id",details));
+ const targets=row.targets||[];
+ if(targets.length){
+  const t=text("div","entity-id",targets.map(item=>(item.name||item.entity_id)+(item.service?" · "+item.service:"")).join(" | "));
+  info.append(t);
+ }else if(row.response){info.append(text("div","entity-id",row.response))}
+ card.append(info);return card;
+}
+function statusLabel(status){
+ return ({success:"Erfolgreich",partial:"Teilweise",blocked:"Blockiert",not_matched:"Nicht zugeordnet",error:"Fehler",query:"Abfrage"})[status]||status||"Unbekannt";
+}
+function statusTone(status){return status==="success"?"ok":status==="blocked"||status==="error"?"bad":status==="partial"?"warn":""}
+
+function markDirty(){
+ dirty=true;$("#permission-dirty").textContent="Ungespeicherte Änderung";$("#permission-dirty").className="chip warn";
+ $("#permission-count").textContent=selected.size+" Entitäten freigegeben";
+}
+function updatePermissionCount(){
+ $("#permission-count").textContent=selected.size+" Entitäten freigegeben";
+}
+function matchesDevice(device,query){
+ if(!query)return true;
+ const hay=[device.name,device.area,device.floor,device.manufacturer,device.model,
+  ...(device.entities||[]).flatMap(e=>[e.name,e.entity_id,e.area,e.domain])].join(" ").toLocaleLowerCase("de");
+ return hay.includes(query);
+}
+function renderDevices(){
+ const root=$("#device-groups");root.replaceChildren();
+ if(!model?.ha?.connected){root.append(text("div","empty","Home Assistant ist nicht erreichbar."));return}
+ const q=$("#device-filter").value.trim().toLocaleLowerCase("de");
+ const devices=(model.ha.devices||[]).filter(device=>matchesDevice(device,q));
+ $("#device-count").textContent=devices.length+" Geräte · "+(model.ha.entities||[]).length+" Entitäten";
+ updatePermissionCount();
+ if(!devices.length){root.append(text("div","empty","Keine passenden Home-Assistant-Geräte gefunden."));return}
+ for(const device of devices){
+  const allEntities=device.entities||[];
+  const enabled=allEntities.filter(e=>selected.has(e.entity_id)).length;
+  const card=text("article","device-card");
+  const head=text("div","device-head");
+  const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=allEntities.length>0&&enabled===allEntities.length;toggle.indeterminate=enabled>0&&enabled<allEntities.length;toggle.setAttribute("aria-label","Alle Entitäten von "+device.name+" freigeben");
+  toggle.addEventListener("change",()=>{for(const entity of allEntities){if(toggle.checked)selected.add(entity.entity_id);else selected.delete(entity.entity_id)}markDirty();renderDevices()});
+  const title=text("div","device-title");
+  title.append(text("div","entity-name",device.name||"Gerät ohne Namen"));
+  const meta=[device.area||"Nicht zugeordnet",device.floor,device.manufacturer,device.model].filter(Boolean).join(" · ");
+  title.append(text("div","device-meta",meta));
+  head.append(toggle,title,chip(enabled+"/"+allEntities.length+" frei",enabled===allEntities.length&&allEntities.length?"ok":enabled?"warn":""));
+  card.append(head);
+  const list=text("div","entity-list");
+  let shown=0;
+  for(const entity of allEntities){
+   if(q&&![entity.name,entity.entity_id,entity.area,entity.domain].join(" ").toLocaleLowerCase("de").includes(q))continue;
+   shown++;
+   const row=text("label","entity-row");
+   const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(entity.entity_id);check.setAttribute("aria-label",entity.name);
+   check.addEventListener("change",()=>{check.checked?selected.add(entity.entity_id):selected.delete(entity.entity_id);markDirty();head.lastChild.textContent=selected.size>=0?countSelected(allEntities):""});
+   const info=text("span","entity-info");
+   info.append(text("span","entity-name",entity.name||entity.entity_id),text("div","entity-id",entity.entity_id));
+   const state=text("span","entity-state",(entity.state??"unknown")+(entity.unit?" "+entity.unit:""));
+   row.append(check,info,state);list.append(row);
+  }
+  if(!shown)list.append(text("div","empty","Keine passenden Entitäten dieses Gerätes."));
+  card.append(list);root.append(card);
+ }
+}
+function countSelected(rows){return rows.filter(e=>selected.has(e.entity_id)).length+"/"+rows.length+" frei"}
+async function savePermissions(){
+ if(busy||!model?.ha?.revision)return;
+ busy=true;$("#save-permissions").disabled=true;
+ try{
+  const result=await api("api/ha-native/permissions",{entity_ids:[...selected],expected_revision:model.ha.revision});
+  model.ha=result;selected=new Set((result.entities||[]).filter(e=>e.allowed).map(e=>e.entity_id));
+  dirty=false;$("#permission-dirty").textContent="Gespeichert";$("#permission-dirty").className="chip ok";
+  renderDevices();renderOverview();toast("Freigabeliste gespeichert und von Home Assistant bestätigt.");
+ }catch(error){toast("Freigaben konnten nicht gespeichert werden: "+error.message,true)}
+ finally{busy=false;$("#save-permissions").disabled=false}
+}
+
+function commandOption(value,label,selectedValue){
+ const option=document.createElement("option");option.value=value;option.textContent=label;option.selected=value===selectedValue;return option;
+}
+function renderCommands(){
+ const root=$("#command-rows");root.replaceChildren();
+ const entities=(model?.ha?.entities||[]).filter(e=>e.allowed);
+ $("#command-count").textContent=commands.length+" Befehle";
+ if(!commands.length)root.append(text("div","empty","Noch keine direkten Sprachbefehle angelegt."));
+ commands.forEach((row,index)=>{
+  const wrap=text("div","command-row");
+  const field=(label,control,cls="")=>{const box=text("div","field "+cls);box.append(text("label","",label),control);wrap.append(box)};
+  const phrase=document.createElement("input");phrase.maxLength=120;phrase.placeholder="z. B. Fernseher aus";phrase.value=row.phrase||"";
+  phrase.addEventListener("input",()=>row.phrase=phrase.value);field("Gesprochener Satz",phrase,"phrase");
+  const entity=document.createElement("select");entity.append(commandOption("","Gerät auswählen",row.entity_id||""));
+  entities.forEach(item=>entity.append(commandOption(item.entity_id,(item.area||"Ohne Raum")+" · "+item.name,item.entity_id)));
+  entity.addEventListener("change",()=>{row.entity_id=entity.value;const item=entities.find(e=>e.entity_id===entity.value);row.area=item?.area||"";row.service=(services[item?.domain]||[])[0]||"";renderCommands()});
+  field("Freigegebenes HA-Gerät",entity);
+  const service=document.createElement("select");const item=entities.find(e=>e.entity_id===row.entity_id);
+  (services[item?.domain]||[]).forEach(name=>service.append(commandOption(name,name,row.service)));
+  service.addEventListener("change",()=>row.service=service.value);field("Aktion",service);
+  const actions=text("div","field");
+  actions.append(text("label","","Aktiv"));
+  const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=row.enabled!==false;enabled.addEventListener("change",()=>row.enabled=enabled.checked);actions.append(enabled);
+  const del=document.createElement("button");del.type="button";del.className="secondary remove";del.textContent="Entfernen";del.addEventListener("click",()=>{commands.splice(index,1);renderCommands()});actions.append(del);wrap.append(actions);
+  root.append(wrap);
+ });
+}
+async function saveCommands(){
+ if(busy)return;busy=true;$("#save-commands").disabled=true;
+ try{const result=await api("api/voice-commands",{commands});commands=result.commands||[];renderCommands();toast("Direktbefehle gespeichert.");}
+ catch(error){toast("Befehle konnten nicht gespeichert werden: "+error.message,true)}
+ finally{busy=false;$("#save-commands").disabled=false}
+}
+
+function renderHistory(){
+ const root=$("#history-table");root.replaceChildren();
+ const rows=model?.history||[];
+ if(!rows.length){root.append(text("div","empty","Noch kein Sprachbefehl protokolliert. Sobald ein erkannter Smart-Home-Befehl verarbeitet wird, erscheint er hier."));return}
+ const table=document.createElement("table");
+ const thead=document.createElement("thead"),tr=document.createElement("tr");
+ ["Zeitpunkt","Erkannter Satz","Lautsprecher / Raum","Ergebnis","Gesteuerte Geräte"].forEach(label=>tr.append(text("th","",label)));
+ thead.append(tr);table.append(thead);
+ const tbody=document.createElement("tbody");
+ rows.forEach(row=>{
+  const tr=document.createElement("tr");
+  tr.append(text("td","",fmtTime(row.timestamp)),text("td","",row.command||""));
+  tr.append(text("td","",(row.speaker?.name||"Unbekannt")+(row.speaker?.room?" · "+row.speaker.room:"")));
+  const result=text("td","");result.append(chip(statusLabel(row.status),statusTone(row.status)));if(row.response)result.append(text("div","entity-id",row.response));tr.append(result);
+  const targets=text("td","");
+  const list=text("div","target-list");
+  for(const target of row.targets||[]){
+   const label=[target.name||target.entity_id,target.service,target.area].filter(Boolean).join(" · ");
+   list.append(text("div","",label||target.entity_id||"Unbekannt"));
+   if(target.entity_id)list.append(text("div","entity-id",target.entity_id));
+  }
+  if(!(row.targets||[]).length)list.append(text("span","muted","Kein Ziel ausgeführt"));
+  targets.append(list);tr.append(targets);tbody.append(tr);
+ });
+ table.append(tbody);root.append(table);
+}
+
+function speakerStatusLabel(speaker){
+ if(activeSpeaker(speaker))return "Lokaler Sprachpfad aktiv";
+ if(speaker.status==="active")return "Agent aktiv · Sprachpfad nicht bestätigt";
+ return speaker.status_label||speaker.status||"Unbekannt";
+}
+function renderSpeakers(){
+ const root=$("#speaker-groups");root.replaceChildren();
+ $("#speaker-manager-warning").hidden=!!model?.device_manager_ready;
+ $("#speaker-scan-status").textContent="Letzter Scan: "+fmtTime(model?.speaker_scan_at);
+ const speakers=visibleSpeakers();
+ if(model?.speaker_error){root.append(text("div","empty","Lautsprecherstatus konnte nicht geladen werden: "+model.speaker_error));return}
+ if(!speakers.length){root.append(text("div","empty","Noch keine Google-Home-Lautsprecher erkannt. Starte die Suche im lokalen Netzwerk."));return}
+ speakers.forEach(speaker=>{
+  const card=text("article","speaker-card"),head=text("div","speaker-head"),info=text("div","device-title");
+  info.append(text("h3","",speaker.name||"Google Home"));
+  info.append(text("div","device-meta",[speaker.model,speaker.room,speaker.ip].filter(Boolean).join(" · ")));
+  head.append(info,chip(speakerStatusLabel(speaker),activeSpeaker(speaker)?"ok":speaker.status==="error"?"bad":"warn"));card.append(head);
+  const health=speaker.health||{},report=speaker.report||{};
+  const diagnostics=[
+   "Status: "+(health.state||speaker.status||"–"),
+   "Voice-Verbindung: "+(health.voice_connected===true?"ja":health.voice_connected===false?"nein":"unbekannt"),
+   "Lokale S3-Audioanfragen: "+(report.audio_requests??"–"),
+   "Lokale Antworten: "+(report.response_submitted??"–"),
+  ];
+  card.append(text("div","device-meta",diagnostics.join(" · ")));
+  if(report.ipv6_blocked!==true)card.append(text("div","device-meta error-text","IPv6-Sperre nicht nachgewiesen"));
+  const actions=text("div","speaker-actions");
+  const addButton=(label,action,enabled=true,klass="secondary")=>{
+   const b=text("button",klass,label);b.type="button";b.disabled=!enabled;b.addEventListener("click",()=>speakerAction(speaker,action));actions.append(b);
+  };
+  if(speaker.driver==="managed"&&!speaker.profile_ready)addButton("Lautsprecher hinzufügen / binden","bind",true);
+  if(speaker.actions?.check)addButton("Verbindung prüfen","check",true);
+  if(speaker.actions?.test)addButton("Lokalen Transport testen","test",true);
+  if(speaker.actions?.connect)addButton("Lokalen Agent starten","connect",true,"");
+  if(speaker.actions?.disconnect)addButton("Trennen","disconnect",true,"danger");
+  if(speaker.actions?.restart)addButton("Neustarten","restart",true);
+  if(speaker.profile_ready)addButton("HA-Raum zuordnen","room",speaker.driver==="managed"||speaker.driver==="primary");
+  card.append(actions);root.append(card);
+ });
+}
+async function speakerAction(speaker,action){
+ try{
+  if(action==="room"){await openRoomDialog(speaker);return}
+  toast("Aktion wird ausgeführt …");
+  await api("api/speakers/control",{speaker_id:speaker.speaker_id,action});
+  await refresh();
+  toast("Lautsprecheraktion wurde angenommen. Der Status wird aktualisiert.");
+ }catch(error){toast("Lautsprecheraktion fehlgeschlagen: "+error.message,true)}
+}
+async function discoverSpeakers(){
+ const button=$("#discover-speakers");button.disabled=true;
+ try{
+  const result=await api("api/discover",{});
+  toast("Suche abgeschlossen · "+(result.found??0)+" Lautsprecher gefunden.");
+  await refresh();
+ }catch(error){toast("Lautsprechersuche fehlgeschlagen: "+error.message,true)}
+ finally{button.disabled=false}
+}
+async function openRoomDialog(speaker){
+ try{
+  const result=await api("api/speakers/room?speaker_id="+encodeURIComponent(speaker.speaker_id));
+  roomContext={speaker_id:speaker.speaker_id,expected:result.expected};
+  $("#room-speaker-name").textContent=speaker.name+" · "+speaker.room;
+  const select=$("#room-select");select.replaceChildren();
+  (result.areas||[]).forEach(area=>select.append(commandOption(area.id,area.name+(area.floor?" · "+area.floor:""),area.id===result.area_id)));
+  $("#room-error").textContent=result.message||"";
+  $("#room-modal").hidden=false;
+ }catch(error){toast("Raumzuordnung konnte nicht geladen werden: "+error.message,true)}
+}
+async function saveRoom(){
+ if(!roomContext)return;
+ try{
+  await api("api/speakers/room",{speaker_id:roomContext.speaker_id,area_id:$("#room-select").value,expected:roomContext.expected});
+  $("#room-modal").hidden=true;roomContext=null;await refresh();toast("Lautsprecherraum in Home Assistant aktualisiert.");
+ }catch(error){$("#room-error").textContent=error.message}
+}
+
+async function refresh(){
+ if(busy)return;busy=true;$("#refresh").disabled=true;
+ try{
+  model=await api("api/voice-hub");
+  selected=new Set((model.ha?.entities||[]).filter(e=>e.allowed).map(e=>e.entity_id));
+  commands=Array.isArray(model.commands)?model.commands:[];
+  dirty=false;
+  $("#permission-dirty").textContent="Gespeichert";$("#permission-dirty").className="chip ok";
+  $("#last-refresh").textContent="Aktualisiert "+new Date().toLocaleTimeString("de-DE");
+  renderOverview();renderDevices();renderCommands();renderHistory();renderSpeakers();
+ }catch(error){setStatus("Voice Hub konnte nicht geladen werden: "+error.message,"bad");toast("Laden fehlgeschlagen: "+error.message,true)}
+ finally{busy=false;$("#refresh").disabled=false}
+}
+
+$$("[data-tab]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
+$$("[data-tab-link]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tabLink)));
+$("#refresh").addEventListener("click",refresh);
+$("#reload-devices").addEventListener("click",refresh);
+$("#device-filter").addEventListener("input",renderDevices);
+$("#save-permissions").addEventListener("click",savePermissions);
+$("#enable-filtered").addEventListener("click",()=>{
+ const q=$("#device-filter").value.trim().toLocaleLowerCase("de");
+ for(const device of model?.ha?.devices||[])if(matchesDevice(device,q))for(const entity of device.entities||[])selected.add(entity.entity_id);
+ markDirty();renderDevices();
+});
+$("#disable-all").addEventListener("click",()=>{selected.clear();markDirty();renderDevices()});
+$("#add-command").addEventListener("click",()=>{commands.push({phrase:"",entity_id:"",service:"",enabled:true,area:""});renderCommands()});
+$("#save-commands").addEventListener("click",saveCommands);
+$("#reload-history").addEventListener("click",refresh);
+$("#discover-speakers").addEventListener("click",discoverSpeakers);
+$("#room-close").addEventListener("click",()=>{$("#room-modal").hidden=true;roomContext=null});
+$("#room-save").addEventListener("click",saveRoom);
+refresh();
+setInterval(async()=>{
+ try{
+  const data=await api("api/voice-history?limit=120");
+  if(model)model.history=data.history||[];
+  renderRecentHistory();renderHistory();
+  const watchdog=await api("api/voice-hub");
+  if(model){model.watchdog=watchdog.watchdog;model.ha=watchdog.ha;renderOverview()}
+ }catch(error){setStatus("Verbindung zum Voice Hub unterbrochen: "+error.message,"bad")}
+},30000);
+})();
