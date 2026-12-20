@@ -20,6 +20,9 @@ jobs:
       - name: Compile custom add-on modules
         run: |
           python -m compileall -q spoofoogle/rootfs/opt/spoofoogle/app
-      - name: Run native HA and configurable voice command tests
+      - name: Run native Home Assistant tests
         run: |
-          python -m unittest discover -s tests -p 'test_*.py' -v
+          python -m unittest discover -s tests -p 'test_ha_native.py' -v
+      - name: Run configurable voice command tests
+        run: |
+          python -m unittest discover -s tests -p 'test_voice_commands.py' -v
