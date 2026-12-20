@@ -124,6 +124,11 @@ td{font-size:13px}
  <section class="card"><div class="card-head"><div><h2>Durchsetzung der Gerätefreigaben</h2><p class="muted">Voice Hub synchronisiert die Freigabeliste mit Home Assistant Assist.</p></div><span id="policy-badge" class="chip">Wird geprüft</span></div><div id="policy-detail" class="muted">Noch keine Daten.</div></section>
  <div class="warning"><b>IPv6-Isolation ist nicht nachgewiesen.</b> Der vorhandene Lautsprecher-Interceptor filtert den dokumentierten WAN-Pfad über IPv4. Der Gerätebericht meldet <code>ipv6_blocked=false</code>. Für eine belastbare vollständige Cloud-Sperre muss IPv6 für diese Lautsprecher im Router/VLAN deaktiviert oder deren IPv6-WAN-Verkehr blockiert werden. Solange das nicht geschieht, darf der Status nicht als vollständig cloud-isoliert gelten.</div>
  <section class="card"><div class="card-head"><div><h2>Watchdog</h2><p class="muted">Überwacht API, Assist-Freigaben und Konfiguration.</p></div><span id="watchdog-badge" class="chip">Wird geprüft</span></div><div id="watchdog-message" class="muted">Noch keine Daten.</div><div id="watchdog-details" class="subline"></div></section>
+ <section class="card">
+  <div class="card-head"><div><h2>Protokoll- und Verbindungsprüfung</h2><p class="muted">Prüft, ob Sprachverlauf, Transportprotokolle und Geräte-Heartbeat geschrieben werden.</p></div><button id="check-diagnostics" class="secondary" type="button">Jetzt prüfen</button></div>
+  <div id="diagnostics-status" class="status info">Noch keine Prüfung ausgeführt.</div>
+  <div id="diagnostics-results" class="entity-list"><div class="empty">Starte die Prüfung, um den Eingang der Lautsprecher- und Sprachprotokolle zu kontrollieren.</div></div>
+ </section>
  <section class="card"><div class="card-head"><div><h2>Letzte Aktivitäten</h2><button class="secondary" type="button" data-tab-link="history">Gesamten Verlauf ansehen</button></div></div><div id="recent-history"></div></section>
 </section>
 
