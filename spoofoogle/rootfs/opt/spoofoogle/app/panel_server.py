@@ -150,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200,{'areas':areas()})
                 except Exception:return self.reply(502,{'error':'Home-Assistant-Räume konnten nicht gelesen werden. Prüfe die Supervisor-API.'})
             return self.reply(404,{'error':'Nieznany endpoint.'})
+        if path=='/' and self.ingress_request():
+            return self.reply(200,(STATIC/'voice-commands.html').read_bytes(),'text/html; charset=utf-8')
         if path=='/voice-commands':
             if not self.authenticated():return self.reply(401,{'error':'Zuerst im Spoofoogle-Dashboard anmelden.'})
             return self.reply(200,(STATIC/'voice-commands.html').read_bytes(),'text/html; charset=utf-8')
