@@ -449,6 +449,13 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:return self.reply(400,{'error':str(error)})
             except Exception:return self.reply(502,{'error':'Nie potwierdzono zmiany trybu.'})
 
+        if path=='/api/speakers/room':
+            try:
+                if set(data)!={'speaker_id','area_id','expected'}:raise ValueError('Ungültige Raumzuordnungs-Anfrage.')
+                from speaker_rooms import save
+                return self.reply(200,save(data['speaker_id'],data['area_id'],data['expected'],self.server.root))
+            except ValueError as error:return self.reply(400,{'error':str(error)})
+            except Exception:return self.reply(502,{'error':'Die Raumzuordnung konnte in Home Assistant nicht bestätigt werden.'})
         if path=='/api/speakers/control':
             try:
                 if set(data)!={'speaker_id','action'}:raise ValueError('Nieprawidłowe żądanie głośnika.')
