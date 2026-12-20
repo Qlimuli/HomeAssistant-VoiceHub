@@ -91,9 +91,18 @@ def answer(question, history=None, retry_transcription=None):
                 question=candidate
                 sync_response=handle_sync(question,ROOT)
                 if sync_response is not None:return sync_response
+                from local_music import handle as handle_music
+                music_response=handle_music(question,ROOT)
+                if music_response is not None:return music_response
                 timer_response=handle_timer(question,root=ROOT)
                 if timer_response is not None:return timer_response
-                local_response=handle(question,history=history,root=ROOT)
+                from voice_commands import handle as handle_direct
+                direct_response=handle_direct(question,ROOT)
+                if direct_response is not None:return direct_response
+                from ha_native_voice import handle as handle_native
+                native_response=handle_native(question,root=ROOT)
+                if native_response is not None:return native_response
+                local_response=handle(question,history=history,root=ROOT,outcome=outcome)
                 if local_response is not None:return local_response
     if outcome.get('route')=='fallback' and short_unresolved_action(question,recognition_language(ROOT)):
         return system_message(ROOT,'command_unrecognized')
