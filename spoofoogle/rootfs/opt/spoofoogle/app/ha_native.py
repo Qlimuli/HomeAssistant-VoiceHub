@@ -20,6 +20,20 @@ API = "http://supervisor/core/api"
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 MAX_ENTITIES = 10000
 MAX_ALLOWED = 1000
+
+# Only entities with a bounded, entity-scoped Assist target can be exposed.
+# Scripts/scenes/automations/buttons can fan out to arbitrary other entities
+# and therefore break the per-device allowlist guarantee.
+VOICE_SAFE_DOMAINS = frozenset({
+    "light", "switch", "input_boolean", "fan", "cover", "climate",
+    "media_player", "vacuum", "lock", "lawn_mower", "humidifier",
+    "water_heater", "valve", "number", "select", "input_select",
+    "input_number", "sensor", "binary_sensor", "weather", "sun",
+    "person", "device_tracker",
+})
+
+def voice_entity_supported(entity_id):
+    return isinstance(entity_id, str) and "." in entity_id and entity_id.split(".", 1)[0] in VOICE_SAFE_DOMAINS
 TIMEOUT = 8
 
 SERVICE_RULES = {
@@ -173,7 +187,8 @@ def _load_permissions():
     ids = value.get("entity_ids", []) if isinstance(value, dict) else []
     if not isinstance(ids, list):
         ids = []
-    ids = sorted({item for item in ids if isinstance(item, str) and ENTITY_RE.fullmatch(item)})
+    ids = sorted({item for item in ids if isinstance(item, str)
+                   and ENTITY_RE.fullmatch(item) and voice_entity_supported(item)})
     return {"entity_ids": ids}
 
 def _revision(value):
@@ -272,6 +287,8 @@ def apply_voice_assistant_policy(entity_ids=None):
         allowed = sorted(set(entity_ids))
     if not set(allowed).issubset(set(all_ids)):
         raise ValueError("Die Freigabeliste enthält nicht mehr vorhandene Entitäten.")
+    if any(not voice_entity_supported(item) for item in allowed):
+        raise ValueError("Scripts, Szenen, Automationen, Buttons und nicht unterstützte Entitätstypen bleiben gesperrt.")
     exposure_rows = _websocket_commands([("homeassistant/expose_entity/list", {})])[0]
     exposed_ids = list((exposure_rows or {}).get("exposed_entities", {}).keys()) if isinstance(exposure_rows, dict) else []
     clear_ids = sorted(set(all_ids) | set(exposed_ids))
@@ -310,6 +327,8 @@ def _save_permissions(entity_ids, expected_revision):
     proposed = sorted(set(entity_ids))
     if not set(proposed).issubset(existing):
         raise ValueError("Mindestens eine ausgewählte Entität existiert nicht mehr in Home Assistant.")
+    if any(not voice_entity_supported(item) for item in proposed):
+        raise ValueError("Scripts, Szenen, Automationen, Buttons und nicht unterstützte Entitätstypen können nicht freigegeben werden. Sie können indirekt andere Geräte steuern.")
     value = {"entity_ids": proposed, "updated_at": int(time.time())}
     _write_permissions(value)
     try:
@@ -451,7 +470,8 @@ def snapshot():
     catalog = _catalog()
     allowed = set(permissions["entity_ids"])
     for item in catalog:
-        item["allowed"] = item["entity_id"] in allowed
+        item["permission_supported"] = voice_entity_supported(item["entity_id"])
+        item["allowed"] = item["permission_supported"] and item["entity_id"] in allowed
         item.pop("hvac_modes", None)
     exposed = _exposure_state(catalog)
     groups = {}
