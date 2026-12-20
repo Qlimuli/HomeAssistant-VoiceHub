@@ -143,5 +143,35 @@ class VoiceHubSecurityTests(unittest.TestCase):
         self.assertEqual(runtime["last_command_message"], "HA call failed")
 
 
+    def test_voice_tool_policy_allows_only_explicitly_read_only_tools(self):
+        from types import SimpleNamespace
+        import voice_tool_policy
+        readonly = SimpleNamespace(name="ha_get_state", annotations=SimpleNamespace(readOnlyHint=True))
+        writer = SimpleNamespace(name="ha_remove_device", annotations=SimpleNamespace(readOnlyHint=False))
+        unknown = SimpleNamespace(name="custom_tool", annotations=None)
+        service_writer = SimpleNamespace(name="ha_call_service", annotations=SimpleNamespace(readOnlyHint=True))
+        self.assertTrue(voice_tool_policy.allow_tool(readonly))
+        self.assertFalse(voice_tool_policy.allow_tool(writer))
+        self.assertFalse(voice_tool_policy.allow_tool(unknown))
+        self.assertFalse(voice_tool_policy.allow_tool(service_writer))
+        self.assertEqual(voice_tool_policy.filter_tools([readonly, writer, unknown, service_writer]), [readonly])
+        self.assertFalse(voice_tool_policy.allow_call("ha_call_service", service_writer))
+
+    def test_general_ai_backend_overlay_hides_service_write_tool(self):
+        from pathlib import Path
+        backend = APP / "openai_api_backend.py"
+        source = backend.read_text(encoding="utf-8")
+        self.assertIn("from voice_tool_policy import filter_tools", source)
+        self.assertIn("from voice_tool_policy import allow_call", source)
+        self.assertIn("if call.name=='ha_call_service':raise PermissionError", source)
+
+    def test_codex_voice_backend_disables_general_ha_mcp(self):
+        from pathlib import Path
+        backend = APP / "codex_backend.py"
+        source = backend.read_text(encoding="utf-8")
+        self.assertIn('mcp_servers.home-assistant.enabled=false', source)
+        self.assertNotIn('approval_mode="approve"', source)
+
+
 if __name__ == "__main__":
     unittest.main()
