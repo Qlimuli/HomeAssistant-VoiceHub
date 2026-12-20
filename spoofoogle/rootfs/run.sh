@@ -242,6 +242,7 @@ cd /opt/spoofoogle/app
 echo "[spoofoogle] Prüfe TLS-Zertifikate und Python-Abhängigkeiten für den Lautsprechertransport"
 export ALLOW_LEGACY_TLS_BOOTSTRAP
 if timeout 120 "${PYTHON}" - <<'PY'
+import os
 from pathlib import Path
 from setup_tls import ensure
 root = Path("/opt/spoofoogle/app")
