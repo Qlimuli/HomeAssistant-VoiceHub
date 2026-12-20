@@ -401,6 +401,25 @@ async function saveRoom(){
  }catch(error){$("#room-error").textContent=error.message}
 }
 
+async function generateGoogleBridge(){
+ const projectId=$("#google-project-id").value.trim();
+ const status=$("#google-bridge-status"),output=$("#google-bridge-yaml"),copy=$("#google-copy");
+ status.textContent="Erzeuge YAML aus der aktuellen Voice-Hub-Freigabeliste …";status.className="status info";
+ copy.disabled=true;output.value="";
+ try{
+  const result=await api("api/google-assistant-bridge?project_id="+encodeURIComponent(projectId));
+  output.value=result.yaml||"";
+  status.textContent=result.entity_count+" freigegebene Entität(en) übernommen. "+result.message;
+  status.className="status ok";copy.disabled=!output.value;
+ }catch(error){status.textContent=error.message;status.className="status bad"}
+}
+async function copyGoogleBridge(){
+ const output=$("#google-bridge-yaml");
+ if(!output.value)return;
+ try{await navigator.clipboard.writeText(output.value);toast("Google-Assistant-YAML kopiert.")}
+ catch(error){output.focus();output.select();toast("Automatisches Kopieren nicht möglich. YAML ist markiert und kann manuell kopiert werden.",true)}
+}
+
 async function refresh(){
  if(busy)return;busy=true;$("#refresh").disabled=true;
  try{
@@ -422,6 +441,8 @@ async function refresh(){
 
 $$("[data-tab]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
 $$("[data-tab-link]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tabLink)));
+$("#google-generate").addEventListener("click",generateGoogleBridge);
+$("#google-copy").addEventListener("click",copyGoogleBridge);
 $("#refresh").addEventListener("click",refresh);
 $("#check-diagnostics").addEventListener("click",checkDiagnostics);
 $("#reload-devices").addEventListener("click",refresh);
