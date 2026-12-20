@@ -38,10 +38,12 @@ class VoiceCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "app"
             root.mkdir()
-            path = root.parent / "runtime" / "voice_commands.json"
-            path.parent.mkdir()
+            data_dir = Path(folder) / "persistent"
+            data_dir.mkdir()
+            path = data_dir / "voice_commands.json"
             path.write_text('[{"phrase":"Staubsauger heimfahren","entity_id":"vacuum.bad","service":"return_to_base","enabled":true,"area":"Bad"}]', encoding="utf-8")
-            with patch("ha_native._load_permissions", return_value={"entity_ids": ["vacuum.bad"]}), \
+            with patch.dict(os.environ, {"SPOOFOOGLE_DATA_DIR": str(data_dir)}), \
+                 patch("ha_native._load_permissions", return_value={"entity_ids": ["vacuum.bad"]}), \
                  patch("ha_native.call_service") as call:
                 result = voice_commands.handle("Staubsauger heimfahren", root)
             self.assertEqual(result, "Befehl ausgeführt.")
