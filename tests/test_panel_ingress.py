@@ -64,7 +64,9 @@ class IngressAccessTests(unittest.TestCase):
     def test_run_script_uses_absolute_python_path_for_ingress_lookup_after_app_cd(self):
         script = (Path(__file__).resolve().parents[1] / "spoofoogle/rootfs/run.sh").read_text(encoding="utf-8")
         self.assertIn('cd /opt/spoofoogle/app', script)
-        self.assertIn('INGRESS_PORT=$(/opt/spoofoogle/.venv/bin/python - <<\'PY\'', script)
+        self.assertIn('PYTHON=/opt/spoofoogle/.venv/bin/python', script)
+        self.assertLess(script.index('PYTHON=/opt/spoofoogle/.venv/bin/python'), script.index('cd /opt/spoofoogle/app'))
+        self.assertIn('INGRESS_PORT=$(${PYTHON} - <<\\'PY\\'', script)
         self.assertNotIn('INGRESS_PORT=$(.venv/bin/python', script)
 
 
