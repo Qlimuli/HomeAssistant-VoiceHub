@@ -41,7 +41,8 @@ function renderWatchdog(w){
  const node=$("#watchdog");
  if(!w){node.textContent="Keine Watchdog-Daten erhalten.";node.className="status bad";return}
  const when=w.checked_at?new Date(w.checked_at*1000).toLocaleTimeString():"noch nicht geprüft";
- const command=w.last_command_at?(" · Letzter Befehl: "+new Date(w.last_command_at*1000).toLocaleTimeString()+" · "+(w.last_command_ok?"OK":"Fehler")):" · Noch kein Direktbefehl ausgeführt";\n node.textContent=(w.healthy?"OK · ":"FEHLER · ")+(w.message||"Unbekannter Status")+" · Prüfung: "+when+" · HA-Fehler in Folge: "+(w.consecutive_failures||0)+command+" · Ausführungsfehler gesamt: "+(w.command_failures||0);
+ const command=w.last_command_at?(" · Letzter Befehl: "+new Date(w.last_command_at*1000).toLocaleTimeString()+" · "+(w.last_command_ok?"OK":"Fehler")):" · Noch kein Direktbefehl ausgeführt";
+ node.textContent=(w.healthy?"OK · ":"FEHLER · ")+(w.message||"Unbekannter Status")+" · Prüfung: "+when+" · HA-Fehler in Folge: "+(w.consecutive_failures||0)+command+" · Ausführungsfehler gesamt: "+(w.command_failures||0);
  node.className="status "+(w.healthy?"ok":"bad");
 }
 async function load(){
