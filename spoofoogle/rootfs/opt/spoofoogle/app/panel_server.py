@@ -162,10 +162,10 @@ class Handler(BaseHTTPRequestHandler):
                     files=[]
                     for label,file in candidates:
                         exists=file.is_file()
-                        item={'name':label,'available':exists,'bytes':0,'updated_at':None,'entries':0}
+                        item={'name':label,'exists':exists,'available':False,'bytes':0,'updated_at':None,'entries':0}
                         if exists:
                             stat=file.stat()
-                            item.update(bytes=stat.st_size,updated_at=stat.st_mtime)
+                            item.update(available=stat.st_size>0,bytes=stat.st_size,updated_at=stat.st_mtime)
                             # Bounded tail read: diagnostics never loads an unbounded log into memory.
                             with file.open('rb') as source:
                                 source.seek(max(0,stat.st_size-65536))
