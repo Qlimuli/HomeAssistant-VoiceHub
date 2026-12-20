@@ -297,13 +297,15 @@ async function checkDiagnostics(){
  try{
   const result=await api("api/diagnostics/logs");
   const manager=result.device_manager||{};
+  const tls=result.tls||{};
   const files=result.files||[];
   const required=files.filter(item=>["Sprachverlauf","Native Sprachtransport","Spracherkennung-Diagnose"].includes(item.name));
   const transport=files.filter(item=>item.name.startsWith("Lautsprechertransport"));
-  const ready=manager.running&&required.some(item=>item.available)&&transport.length>0&&transport.every(item=>item.available);
-  status.textContent=(ready?"Prüfung abgeschlossen.":"Prüfung mit Hinweisen abgeschlossen.")+" Geräteverwaltung: "+(manager.running?"aktiv":"nicht erreichbar")+" · aktive Worker: "+(manager.active_workers??0);
+  const ready=tls.ready&&manager.running&&required.some(item=>item.available)&&transport.length>0&&transport.every(item=>item.available);
+  status.textContent=(ready?"Prüfung erfolgreich.":"Prüfung mit Fehlern oder offenen Voraussetzungen.")+" TLS: "+(tls.ready?"bereit":"nicht bereit ("+(tls.code||"Zertifikatsbundle fehlt")+")")+" · Geräteverwaltung: "+(manager.running?"aktiv":"nicht erreichbar")+" · aktive Worker: "+(manager.active_workers??0);
   status.className="status "+(ready?"ok":"warn");
   const rows=[
+   {name:"TLS-Zertifikate",available:tls.ready,detail:tls.ready?"Zertifikatsbundle und Dienstnamen geprüft.":"Nicht bereit: "+(tls.code||"Zertifikatsbundle fehlt")},
    {name:"Geräteverwaltung",available:manager.running,detail:"Heartbeat: "+fmtTime(manager.last_heartbeat)+" · Worker: "+(manager.active_workers??0)},
    ...files.map(item=>({name:item.name,available:item.available,detail:item.available
     ?item.entries+" Einträge im letzten Dateiausschnitt · "+item.bytes+" Byte · zuletzt "+fmtTime(item.updated_at)
