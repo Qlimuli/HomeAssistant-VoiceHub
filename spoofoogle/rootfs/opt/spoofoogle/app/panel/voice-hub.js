@@ -234,6 +234,56 @@ function speakerStatusLabel(speaker){
  if(speaker.status==="active")return "Agent aktiv · Sprachpfad nicht bestätigt";
  return speaker.status_label||speaker.status||"Unbekannt";
 }
+function renderNetwork(){
+ const env=model?.environment||{},cfg=env.configuration||{};
+ $("#network-interface").value=cfg.interface||"";
+ $("#network-local-ip").value=cfg.local_ip||"";
+ $("#network-subnet").value=cfg.subnet||"";
+ $("#network-router-ip").value=cfg.router_ip||"";
+ $("#network-router-mac").value=cfg.router_mac||"";
+ const badge=$("#network-badge"),status=$("#network-status");
+ badge.textContent=env.configured?"Konfiguriert":"Nicht konfiguriert";
+ badge.className="chip "+(env.configured?"ok":"warn");
+ if(env.error)status.textContent=env.error;
+ else status.textContent=env.configured
+  ? "IPv4-LAN ist konfiguriert · "+cfg.interface+" · "+cfg.local_ip+" · Gateway "+cfg.router_ip
+  : "Bitte Netzwerk automatisch erkennen oder die Angaben manuell eintragen.";
+ status.className="status "+(env.configured?"ok":"warn");
+}
+async function detectNetwork(){
+ const button=$("#detect-network");button.disabled=true;
+ try{
+  const result=await api("api/environment/detect");
+  const cfg=result.configuration||{};
+  $("#network-interface").value=cfg.interface||"";
+  $("#network-local-ip").value=cfg.local_ip||"";
+  $("#network-subnet").value=cfg.subnet||"";
+  $("#network-router-ip").value=cfg.router_ip||"";
+  $("#network-router-mac").value=cfg.router_mac||"";
+  toast("Netzwerkparameter erkannt. Bitte prüfen und anschließend speichern.");
+ }catch(error){toast("Netzwerk konnte nicht automatisch erkannt werden: "+error.message,true)}
+ finally{button.disabled=false}
+}
+async function saveNetwork(){
+ const button=$("#save-network");button.disabled=true;
+ try{
+  const current=model?.environment||await api("api/environment");
+  if(!current.revision)throw new Error("Die bestehende Netzwerkkonfiguration konnte nicht gelesen werden.");
+  const configuration={
+   interface:$("#network-interface").value.trim(),
+   local_ip:$("#network-local-ip").value.trim(),
+   subnet:$("#network-subnet").value.trim(),
+   router_ip:$("#network-router-ip").value.trim(),
+   router_mac:$("#network-router-mac").value.trim(),
+  };
+  const result=await api("api/environment",{configuration,expected_revision:current.revision});
+  model.environment=result;
+  renderNetwork();
+  toast(result.changed===false?"Netzwerkkonfiguration unverändert.":"Netzwerkkonfiguration gespeichert. Starte jetzt die Lautsprechersuche.");
+ }catch(error){toast("Netzwerkkonfiguration konnte nicht gespeichert werden: "+error.message,true)}
+ finally{button.disabled=false}
+}
+
 function renderSpeakers(){
  const root=$("#speaker-groups");root.replaceChildren();
  $("#speaker-manager-warning").hidden=!!model?.device_manager_ready;
