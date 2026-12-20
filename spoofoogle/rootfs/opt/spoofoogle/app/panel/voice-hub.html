@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Home Assistant Voice Hub</title>
+<style>
+:root{
+ color-scheme:light dark;
+ --vh-bg:var(--primary-background-color,#101418);
+ --vh-card:var(--card-background-color,var(--ha-card-background,#1c2228));
+ --vh-text:var(--primary-text-color,#e7edf2);
+ --vh-muted:var(--secondary-text-color,#a6b0ba);
+ --vh-border:var(--divider-color,#39434c);
+ --vh-primary:var(--primary-color,#03a9f4);
+ --vh-error:var(--error-color,#e45b5b);
+ --vh-ok:var(--success-color,#45b878);
+ --vh-warning:var(--warning-color,#e5a83b);
+ font:14px/1.5 Roboto,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ background:var(--vh-bg);color:var(--vh-text)
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--vh-bg);color:var(--vh-text)}
+button,input,select{font:inherit}
+button{border:0;border-radius:9px;padding:10px 14px;background:var(--vh-primary);color:white;font-weight:600;cursor:pointer}
+button.secondary{background:var(--secondary-background-color,#303941);color:var(--vh-text);border:1px solid var(--vh-border)}
+button.danger{background:color-mix(in srgb,var(--vh-error) 18%,var(--vh-card));color:var(--vh-text);border:1px solid color-mix(in srgb,var(--vh-error) 55%,var(--vh-border))}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{min-width:0;width:100%;padding:10px 11px;background:var(--input-fill-color,var(--secondary-background-color,#242c33));color:var(--vh-text);border:1px solid var(--vh-border);border-radius:8px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--vh-primary);flex:0 0 auto}
+main{max-width:1450px;margin:auto;padding:22px 22px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{width:44px;height:44px;border-radius:13px;background:var(--vh-primary);display:grid;place-items:center;color:#fff;font-size:23px}
+h1{font-size:clamp(21px,3vw,28px);font-weight:600;line-height:1.2;margin:0}
+h2{font-size:18px;font-weight:600;margin:0}
+h3{font-size:15px;font-weight:600;margin:0}
+p{margin:6px 0}
+.muted{color:var(--vh-muted)}
+.subline{color:var(--vh-muted);font-size:13px;margin-top:3px}
+.header-actions,.actions,.inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.nav{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--vh-border);padding-bottom:12px;margin-bottom:18px}
+.nav button{background:transparent;color:var(--vh-muted);border:1px solid transparent}
+.nav button[aria-current=page]{background:var(--vh-card);border-color:var(--vh-border);color:var(--vh-text)}
+.view[hidden]{display:none}
+.card{background:var(--vh-card);border:1px solid var(--vh-border);border-radius:13px;padding:17px;margin:14px 0}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.metric{background:var(--vh-card);border:1px solid var(--vh-border);border-radius:12px;padding:15px;min-width:0}
+.metric-label{font-size:12px;color:var(--vh-muted)}
+.metric-value{font-size:23px;font-weight:650;margin-top:5px;overflow-wrap:anywhere}
+.metric-note{font-size:12px;color:var(--vh-muted);margin-top:3px}
+.status{padding:12px 14px;border:1px solid var(--vh-border);border-left:4px solid var(--vh-warning);background:var(--vh-card);border-radius:9px;margin:10px 0}
+.status.ok{border-left-color:var(--vh-ok)}
+.status.bad{border-left-color:var(--vh-error)}
+.status.info{border-left-color:var(--vh-primary)}
+.warning{border-left:4px solid var(--vh-warning);background:color-mix(in srgb,var(--vh-warning) 8%,var(--vh-card));padding:14px;border-radius:8px;margin:12px 0}
+.error-text{color:var(--vh-error)}
+.small{font-size:12px}
+.toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.toolbar input{flex:1;min-width:220px}
+.device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.device-card{border:1px solid var(--vh-border);border-radius:11px;padding:13px;min-width:0}
+.device-head{display:flex;align-items:flex-start;gap:10px}
+.device-title{min-width:0;flex:1}
+.device-meta{font-size:12px;color:var(--vh-muted);margin-top:3px;overflow-wrap:anywhere}
+.entity-list{margin-top:12px;border-top:1px solid var(--vh-border)}
+.entity-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--vh-border)}
+.entity-row:last-child{border-bottom:0}
+.entity-info{min-width:0;flex:1}
+.entity-name{font-weight:550;overflow-wrap:anywhere}
+.entity-id{font-size:11px;color:var(--vh-muted);overflow-wrap:anywhere}
+.entity-state{font-size:12px;color:var(--vh-muted);white-space:nowrap}
+.command-row{display:grid;grid-template-columns:1.2fr 1.4fr 1fr auto;gap:9px;align-items:end;padding:12px 0;border-bottom:1px solid var(--vh-border)}
+.field label{display:block;color:var(--vh-muted);font-size:12px;margin:0 0 5px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--vh-border);border-radius:20px;padding:3px 9px;font-size:11px;color:var(--vh-muted);white-space:nowrap}
+.chip.ok{border-color:color-mix(in srgb,var(--vh-ok) 50%,var(--vh-border));color:var(--vh-ok)}
+.chip.bad{border-color:color-mix(in srgb,var(--vh-error) 50%,var(--vh-border));color:var(--vh-error)}
+.chip.warn{border-color:color-mix(in srgb,var(--vh-warning) 50%,var(--vh-border));color:var(--vh-warning)}
+.speaker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.speaker-card{border:1px solid var(--vh-border);border-radius:11px;padding:14px;min-width:0}
+.speaker-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.speaker-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.speaker-actions button{font-size:12px;padding:8px 11px}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:780px}
+th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--vh-border)}
+th{font-size:12px;color:var(--vh-muted);font-weight:600}
+td{font-size:13px}
+.target-list{display:flex;flex-direction:column;gap:4px}
+.empty{padding:28px;text-align:center;color:var(--vh-muted);border:1px dashed var(--vh-border);border-radius:10px}
+.footer-note{font-size:12px;color:var(--vh-muted);margin-top:16px}
+.modal-backdrop{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:10}
+.modal{background:var(--vh-card);border:1px solid var(--vh-border);border-radius:14px;padding:18px;width:min(480px,100%);box-shadow:0 15px 50px #0005}
+.modal-backdrop[hidden]{display:none}
+@media(max-width:900px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.device-grid,.speaker-grid{grid-template-columns:1fr}}
+@media(max-width:620px){main{padding:14px 11px 42px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:12px}.metric-value{font-size:19px}.command-row{grid-template-columns:1fr 1fr}.command-row .phrase{grid-column:1/-1}.command-row .remove{grid-column:2;justify-self:end}.card{padding:13px}.entity-state{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand"><div class="brand-mark">♫</div><div><h1>Home Assistant Voice Hub</h1><div class="subline">Lokale Sprachsteuerung · Gerätefreigaben · Verlauf</div></div></div>
+ <div class="header-actions"><span id="last-refresh" class="muted small">Verbinde …</span><button id="refresh" class="secondary" type="button">Aktualisieren</button></div>
+</header>
+<nav class="nav" aria-label="Voice Hub Bereiche">
+ <button data-tab="overview" aria-current="page">Übersicht</button>
+ <button data-tab="devices">Geräte & Freigaben</button>
+ <button data-tab="commands">Sprachbefehle</button>
+ <button data-tab="history">Verlauf</button>
+ <button data-tab="speakers">Google-Home-Lautsprecher</button>
+</nav>
+
+<section id="view-overview" class="view">
+ <div id="system-status" class="status info">Lade den Systemstatus …</div>
+ <div class="metrics">
+  <article class="metric"><div class="metric-label">Home Assistant</div><div id="metric-ha" class="metric-value">–</div><div id="metric-ha-note" class="metric-note">Supervisor API</div></article>
+  <article class="metric"><div class="metric-label">Freigegebene Entitäten</div><div id="metric-allowed" class="metric-value">–</div><div id="metric-allowed-note" class="metric-note">Für Assist freigegeben</div></article>
+  <article class="metric"><div class="metric-label">Aktive Lautsprecher</div><div id="metric-speakers" class="metric-value">–</div><div class="metric-note">Lokaler Agent + Sprachverbindung</div></article>
+  <article class="metric"><div class="metric-label">Protokollierte Sprachbefehle</div><div id="metric-history" class="metric-value">–</div><div class="metric-note">Letzte 120 Einträge</div></article>
+ </div>
+ <section class="card"><div class="card-head"><div><h2>Durchsetzung der Gerätefreigaben</h2><p class="muted">Voice Hub synchronisiert die Freigabeliste mit Home Assistant Assist.</p></div><span id="policy-badge" class="chip">Wird geprüft</span></div><div id="policy-detail" class="muted">Noch keine Daten.</div></section>
+ <div class="warning"><b>IPv6-Isolation ist nicht nachgewiesen.</b> Der vorhandene Lautsprecher-Interceptor filtert den dokumentierten WAN-Pfad über IPv4. Der Gerätebericht meldet <code>ipv6_blocked=false</code>. Für eine belastbare vollständige Cloud-Sperre muss IPv6 für diese Lautsprecher im Router/VLAN deaktiviert oder deren IPv6-WAN-Verkehr blockiert werden. Solange das nicht geschieht, darf der Status nicht als vollständig cloud-isoliert gelten.</div>
+ <section class="card"><div class="card-head"><div><h2>Watchdog</h2><p class="muted">Überwacht API, Assist-Freigaben und Konfiguration.</p></div><span id="watchdog-badge" class="chip">Wird geprüft</span></div><div id="watchdog-message" class="muted">Noch keine Daten.</div><div id="watchdog-details" class="subline"></div></section>
+ <section class="card"><div class="card-head"><div><h2>Letzte Aktivitäten</h2><button class="secondary" type="button" data-tab-link="history">Gesamten Verlauf ansehen</button></div></div><div id="recent-history"></div></section>
+</section>
+
+<section id="view-devices" class="view" hidden>
+ <section class="card">
+  <div class="card-head"><div><h2>Home-Assistant-Geräte verwalten</h2><p class="muted">Aktiviere gezielt die Entitäten, die deine lokalen Google-Home-Lautsprecher über Assist steuern dürfen.</p></div><span id="device-count" class="chip">–</span></div>
+  <div class="warning"><b>Wichtig:</b> Geräte werden zuerst über ihre Hersteller-Integration in Home Assistant eingebunden. Voice Hub übernimmt alle registrierten Geräte und Entitäten und fügt sie durch deine Auswahl zur lokalen Assist-Freigabeliste hinzu. Neue Entitäten sind standardmäßig gesperrt.</div>
+  <div class="toolbar"><input id="device-filter" type="search" placeholder="Nach Gerät, Entität, Raum oder Hersteller suchen …" aria-label="Geräte suchen"><button id="reload-devices" class="secondary" type="button">Geräte neu laden</button><button id="enable-filtered" class="secondary" type="button">Gefundene freigeben</button><button id="disable-all" class="secondary" type="button">Alle sperren</button><button id="save-permissions" type="button">Freigaben speichern</button></div>
+  <div class="inline"><span id="permission-count" class="muted">0 Entitäten freigegeben</span><span id="permission-dirty" class="chip">Gespeichert</span></div>
+  <div id="device-groups" class="device-grid" style="margin-top:12px"><div class="empty">Lade HA-Geräte …</div></div>
+ </section>
+ <p class="footer-note">Die Auswahl gilt pro Entität. Dadurch kannst du beispielsweise die Beleuchtung eines Gerätes freigeben, aber Diagnose- oder Sensorentitäten desselben Gerätes gesperrt lassen.</p>
+</section>
+
+<section id="view-commands" class="view" hidden>
+ <section class="card">
+  <div class="card-head"><div><h2>Direkte Sprachbefehle</h2><p class="muted">Feste Sätze werden nach der Spracherkennung direkt lokal durch Home Assistant ausgeführt.</p></div><span id="command-count" class="chip">0 Befehle</span></div>
+  <div id="command-help" class="status info">Diese Befehle benötigen kein zweites Voice-Hub-Aktivierungswort. „Hey Google“ bleibt bei Google-Home-Geräten weiterhin erforderlich.</div>
+  <div id="command-rows"></div>
+  <div class="actions"><button id="add-command" class="secondary" type="button">＋ Befehl hinzufügen</button><button id="save-commands" type="button">Befehle speichern</button></div>
+ </section>
+</section>
+
+<section id="view-history" class="view" hidden>
+ <section class="card">
+  <div class="card-head"><div><h2>Sprachbefehls-Verlauf</h2><p class="muted">Protokolliert werden erkannte Sätze, Ergebnis, Lautsprecher/Raum und die tatsächlich zugeordneten HA-Ziele. Audio wird nicht gespeichert.</p></div><button id="reload-history" class="secondary" type="button">Verlauf aktualisieren</button></div>
+  <div id="history-table" class="table-wrap"><div class="empty">Noch keine Einträge.</div></div>
+ </section>
+</section>
+
+<section id="view-speakers" class="view" hidden>
+ <section class="card">
+  <div class="card-head"><div><h2>Google-Home-Lautsprecher</h2><p class="muted">Geräte im lokalen Netzwerk finden, Home-Assistant-Raum binden, testen und den lokalen Agenten starten.</p></div><button id="discover-speakers" type="button">Lautsprecher suchen</button></div>
+  <div id="speaker-scan-status" class="muted small">Letzter Scan: noch unbekannt</div>
+  <div id="speaker-manager-warning" class="warning" hidden>Der Geräte-Manager läuft nicht. Ohne ihn können erkannte Lautsprecher nicht dauerhaft verwaltet werden. Prüfe die Add-on-Protokolle und den Installationsstatus.</div>
+  <div id="speaker-groups" class="speaker-grid" style="margin-top:14px"><div class="empty">Lade Lautsprecher …</div></div>
+  <p class="footer-note">Ein neuer Lautsprecher wird zuerst erkannt und an ein Home-Assistant-Cast-Gerät samt Raum gebunden. Danach muss der lokale Transport getestet werden. Erst nach erfolgreichem Test lässt sich der dauerhafte Agent aktivieren.</p>
+ </section>
+</section>
+
+<div id="toast" class="status info" role="status" aria-live="polite" hidden></div>
+<div id="room-modal" class="modal-backdrop" hidden><div class="modal"><div class="card-head"><div><h2>Home-Assistant-Raum zuordnen</h2><p id="room-speaker-name" class="muted"></p></div><button id="room-close" class="secondary" type="button">Schließen</button></div><label class="field"><span>Raum</span><select id="room-select"></select></label><div class="actions"><button id="room-save" type="button">Raum speichern</button></div><p id="room-error" class="muted small"></p></div></div>
+</main>
+<script src="voice-hub.js" defer></script>
+</body></html>
